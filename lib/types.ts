@@ -32,6 +32,14 @@ export interface SeasonNotes {
   garmin_ftp_date?: string;
   /** Descuento (%) vigente sobre los vatios de Z2 por discrepancia vatios/pulso (lib/hr-adjustment.ts). */
   hr_discount_pct?: number;
+  /** Duración máxima (min) de una salida de rodillo; ajustable en /ajustes (lib/ride-limits.ts). Por defecto 60. */
+  max_ride_minutes?: number;
+  /** VO2max objetivo (objetivo de temporada, /ajustes). */
+  target_vo2max?: number;
+  /** VO2max que Garmin Connect tiene registrado; lo escribe el bot en cada sync (api/garmin_vo2max.py). */
+  garmin_vo2max?: number;
+  garmin_vo2max_sport?: "cycling" | "generic";
+  garmin_vo2max_date?: string;
   event_type?: string;
   free_text?: string;
   weight_goal_capped?: boolean;

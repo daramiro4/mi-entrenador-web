@@ -2,6 +2,7 @@ import type { ExtraSessionVariant } from "./extra-session";
 import type { PlannedSession } from "./types";
 import { hrAdjustedFtp } from "./hr-adjustment";
 import { resolveBaseFtp, type FtpSource } from "./ftp-base";
+import { RIDE_LIMITS, z2MinutesForTss } from "./ride-limits";
 
 export interface SendToGarminResult {
   ok: boolean;
@@ -59,6 +60,8 @@ export interface FtpContext {
   provisional: number | null;
   garmin: number | null;
   hrDiscountPct: number;
+  /** Duración máxima de una salida de rodillo en minutos (lib/ride-limits.ts); 60 si no se indica. */
+  maxRideMinutes?: number;
 }
 
 function buildGarminPayload(session: PlannedSession, ftp: FtpContext): GarminPayloadResult {
@@ -68,8 +71,19 @@ function buildGarminPayload(session: PlannedSession, ftp: FtpContext): GarminPay
 
   // Las z2 de la ventana de reaclimatación (decisión 5) no llevan planned_tss
   // a propósito -- llevan una duración fija en su lugar (lib/plan-generator.ts).
-  const durationMinutes =
+  let durationMinutes =
     session.session_type === "z2" ? session.notes?.duration_minutes ?? null : null;
+
+  // Tope de duración de las Z2 (rodillo): se aplica al enviar, así también recorta sesiones ya generadas.
+  const maxRideMinutes = ftp.maxRideMinutes ?? RIDE_LIMITS.default;
+  let cappedPlannedTss = session.planned_tss;
+  if (session.session_type === "z2") {
+    const naturalMinutes = durationMinutes ?? (session.planned_tss != null ? z2MinutesForTss(session.planned_tss) : null);
+    if (naturalMinutes != null && naturalMinutes > maxRideMinutes) {
+      durationMinutes = maxRideMinutes;
+      cappedPlannedTss = null;
+    }
+  }
 
   if (session.planned_tss == null && durationMinutes == null) {
     return { ok: false, error: "La sesión no tiene un TSS planificado." };
@@ -109,7 +123,7 @@ function buildGarminPayload(session: PlannedSession, ftp: FtpContext): GarminPay
     context: {
       date: session.date,
       session_type: session.session_type as "quality" | "z2",
-      planned_tss: session.planned_tss,
+      planned_tss: cappedPlannedTss,
       duration_minutes: durationMinutes,
       ftp_watts: ftpForZones,
       ftp_source: base.source,
@@ -120,8 +134,8 @@ function buildGarminPayload(session: PlannedSession, ftp: FtpContext): GarminPay
       date: session.date,
       session_type: session.session_type,
       ftp_watts: ftpForZones,
-      ...(session.planned_tss != null
-        ? { planned_tss: session.planned_tss }
+      ...(cappedPlannedTss != null
+        ? { planned_tss: cappedPlannedTss }
         : { duration_minutes: durationMinutes }),
     },
   };
@@ -211,20 +225,22 @@ export async function sendPlannedSessionToGarmin(
  * Sesión extra en el gimnasio (lib/extra-session.ts): por pulso, sin FTP ni
  * TSS — el servicio construye el workout a partir de la variante.
  */
-function buildExtraSessionPayload(variant: ExtraSessionVariant, date: string) {
-  return { date, session_type: "extra_hr", variant };
+function buildExtraSessionPayload(variant: ExtraSessionVariant, date: string, spice: boolean) {
+  return { date, session_type: "extra_hr", variant, ...(spice ? { spice: true } : {}) };
 }
 
 export async function previewExtraSessionForGarmin(
   variant: ExtraSessionVariant,
-  date: string
+  date: string,
+  spice = false
 ): Promise<PreviewGarminResult> {
-  return previewGarminPayload(buildExtraSessionPayload(variant, date));
+  return previewGarminPayload(buildExtraSessionPayload(variant, date, spice));
 }
 
 export async function sendExtraSessionToGarmin(
   variant: ExtraSessionVariant,
-  date: string
+  date: string,
+  spice = false
 ): Promise<SendToGarminResult> {
-  return sendGarminPayload(buildExtraSessionPayload(variant, date));
+  return sendGarminPayload(buildExtraSessionPayload(variant, date, spice));
 }

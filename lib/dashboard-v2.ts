@@ -40,15 +40,15 @@ export function fatigueView(recommendation: FatigueRecommendation | null): Fatig
 
 /* ------------------------------------------------------------------ Cabecera */
 
-const SEASON_GOAL_LABEL: Record<GoalType, string> = {
+export const SEASON_GOAL_LABEL: Record<GoalType, string> = {
   ftp_improvement: "Mejora de FTP",
   event_prep: "Preparación de evento",
   maintenance: "Mantenimiento",
 };
 
 /** "Mejora de FTP · 15/03/2027" (la fecha, si existe, en formato corto). */
-export function seasonPillLabel(goalType: GoalType, targetDate: string | null): string {
-  const goal = SEASON_GOAL_LABEL[goalType] ?? goalType;
+export function seasonPillLabel(goalType: GoalType, targetDate: string | null, goalLabel?: string): string {
+  const goal = goalLabel ?? SEASON_GOAL_LABEL[goalType] ?? goalType;
   if (!targetDate) return goal;
   const [y, m, d] = targetDate.slice(0, 10).split("-");
   return `${goal} · ${d}/${m}/${y}`;

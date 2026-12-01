@@ -1,4 +1,5 @@
 import { GOAL_TYPE_LABEL, FOCUS_AREA_LABEL } from "@/lib/labels";
+import { describeSeasonGoal } from "@/lib/goals";
 import type { ProgressSignal } from "@/lib/progress";
 import type { Season } from "@/lib/types";
 
@@ -27,7 +28,7 @@ export function SeasonSummaryCard({
           <p className="font-display text-2xl text-paper leading-none">
             {season.name}
           </p>
-          <p className="text-fog text-sm mt-1">{GOAL_TYPE_LABEL[season.goal_type]}</p>
+          <p className="text-fog text-sm mt-1">{describeSeasonGoal(season, GOAL_TYPE_LABEL)}</p>
         </div>
         {daysLeft !== null && (
           <div className="text-right shrink-0">

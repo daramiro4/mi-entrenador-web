@@ -31,6 +31,13 @@ function bareLabel(label: string, context: GarminPreviewContext | null): string 
   return bare === "Intervalo" && context?.session_type === "z2" ? "Rodaje Z2" : bare;
 }
 
+/** "30 s" para pasos de menos de un minuto (los arranques de la Z2), "5 min" / "2,5 min" para el resto. */
+export function formatStepMinutes(minutes: number): string {
+  if (minutes < 1) return `${Math.round(minutes * 60)} s`;
+  const rounded = Math.round(minutes * 10) / 10;
+  return `${String(rounded).replace(".", ",")} min`;
+}
+
 /** "Intervalo x3" → 3 (el servicio añade el sufijo cuando el paso va dentro de un grupo de repeticiones). */
 export function repsFromLabel(label: string): number {
   const match = /\sx(\d+)$/.exec(label);

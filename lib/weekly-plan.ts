@@ -3,6 +3,7 @@ import type { Database } from "./supabase/database.types";
 import type { PlannedSession, Season } from "./types";
 import { countCyclingActivitiesSince, getLastCyclingActivityDate, getLatestFtp } from "./metrics";
 import { generateWeeklyPlan } from "./plan-generator";
+import { resolveMaxRideMinutes } from "./ride-limits";
 import { insertPlannedSessions } from "./planned-sessions";
 import { addDays, todayISODate } from "./week";
 
@@ -30,6 +31,7 @@ export async function generateAndSaveWeeklyPlan(
     strengthDaysPerWeek: season.strength_days_per_week,
     currentFtpWatts: latestFtp?.ftp_watts ?? null,
     recentCyclingRides14d,
+    maxRideMinutes: resolveMaxRideMinutes(season.notes),
     lastCyclingActivityDate,
     today,
   });

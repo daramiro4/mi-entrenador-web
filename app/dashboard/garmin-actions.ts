@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getPlannedSessionById } from "@/lib/planned-sessions";
 import { getLatestFtp } from "@/lib/metrics";
 import { getActiveSeason } from "@/lib/seasons";
+import { resolveMaxRideMinutes } from "@/lib/ride-limits";
 import {
   previewPlannedSessionForGarmin,
   sendPlannedSessionToGarmin,
@@ -37,6 +38,7 @@ export async function previewPlannedSessionToGarminAction(
     provisional: season?.notes?.provisional_ftp_watts ?? null,
     garmin: season?.notes?.garmin_ftp_watts ?? null,
     hrDiscountPct: season?.notes?.hr_discount_pct ?? 0,
+    maxRideMinutes: resolveMaxRideMinutes(season?.notes),
   });
 }
 
@@ -65,5 +67,6 @@ export async function sendPlannedSessionToGarminAction(
     provisional: season?.notes?.provisional_ftp_watts ?? null,
     garmin: season?.notes?.garmin_ftp_watts ?? null,
     hrDiscountPct: season?.notes?.hr_discount_pct ?? 0,
+    maxRideMinutes: resolveMaxRideMinutes(season?.notes),
   });
 }

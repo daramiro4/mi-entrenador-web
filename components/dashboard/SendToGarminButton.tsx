@@ -9,7 +9,7 @@ import {
 } from "@/app/dashboard/garmin-actions";
 import { Button } from "@/components/ui/Button";
 import type { GarminPreviewContext, GarminWorkoutPreview } from "@/lib/garmin";
-import { describeFtpBasis, describePreviewDetail } from "@/lib/garmin-preview-detail";
+import { describeFtpBasis, describePreviewDetail, formatStepMinutes } from "@/lib/garmin-preview-detail";
 import { SESSION_TYPE_LABEL } from "@/lib/labels";
 
 function longDate(date: string): string {
@@ -189,7 +189,7 @@ export function PreviewBody({ preview, context }: { preview: GarminWorkoutPrevie
               <p>
                 <span className="text-label">{block.label}</span>{" "}
                 <span className="font-mono text-label-2">
-                  {block.reps > 1 ? `${block.reps} × ${block.minutesEach} min` : `${block.minutes} min`}
+                  {block.reps > 1 ? `${block.reps} × ${formatStepMinutes(block.minutesEach)}` : formatStepMinutes(block.minutes)}
                 </span>
               </p>
               {block.wattsLow != null && (

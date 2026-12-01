@@ -5,6 +5,7 @@ import type {
   PlannedSessionNotes,
   SessionType,
 } from "./types";
+import { RIDE_LIMITS, capZ2Tss } from "./ride-limits";
 import { addDays, daysBetween } from "./week";
 
 export interface GenerateWeeklyPlanInput {
@@ -18,6 +19,8 @@ export interface GenerateWeeklyPlanInput {
   currentFtpWatts: number | null;
   /** Salidas de ciclismo registradas en los últimos 14 días: el test de rampa solo se programa con una base mínima de salidas reales. */
   recentCyclingRides14d: number;
+  /** Duración máxima de una salida de rodillo (min); por defecto 60 (lib/ride-limits.ts). */
+  maxRideMinutes?: number;
   /** Fecha de la última actividad `cycling` en `activities`, o null si nunca ha registrado una. */
   lastCyclingActivityDate: string | null;
   /** Inyectada (no `new Date()`) para que la función sea determinista y testeable. */
@@ -100,7 +103,8 @@ function pickSpacedIndices(candidates: number[], count: number): number[] {
 function buildReacclimatizationWeek(
   weekStartDate: string,
   discountPct: number,
-  currentFtpWatts: number | null
+  currentFtpWatts: number | null,
+  maxRideMinutes: number
 ): PlannedSessionDraft[] {
   const days: SessionType[] = new Array(7).fill("rest");
   for (const index of REACCLIMATIZATION_Z2_INDICES) days[index] = "z2";
@@ -117,7 +121,7 @@ function buildReacclimatizationWeek(
     if (sessionType === "z2") {
       notes = {
         reacclimatization_discount_pct: discountPct,
-        duration_minutes: REACCLIMATIZATION_Z2_DURATION_MINUTES,
+        duration_minutes: Math.min(REACCLIMATIZATION_Z2_DURATION_MINUTES, maxRideMinutes),
         ...(effectiveFtpWatts != null ? { effective_ftp_watts: effectiveFtpWatts } : {}),
       };
     }
@@ -136,7 +140,8 @@ function buildNormalWeek(
   weeklyTssTarget: number,
   qualityDays: number,
   strengthDays: number,
-  scheduleRampTest: boolean
+  scheduleRampTest: boolean,
+  maxRideMinutes: number
 ): PlannedSessionDraft[] {
   const days: SessionType[] = new Array(7).fill("z2");
   days[REST_DAY_INDEX] = "rest";
@@ -169,7 +174,9 @@ function buildNormalWeek(
   const weightSum = qualityCount * QUALITY_TSS_WEIGHT + z2Count;
   const perUnitTss = weightSum > 0 ? weeklyTssTarget / weightSum : 0;
   const qualityTss = roundToNearest5(perUnitTss * QUALITY_TSS_WEIGHT);
-  const z2Tss = roundToNearest5(perUnitTss);
+  // Las Z2 son de rodillo: su duración no pasa del máximo del usuario. El TSS que sobra no se reparte
+  // en otras sesiones; el objetivo semanal efectivo baja.
+  const z2Tss = capZ2Tss(roundToNearest5(perUnitTss), maxRideMinutes);
 
   // Test de rampa: la primera sesión de calidad de la semana (sin TSS planificado, como en la ventana de reaclimatación).
   const rampTestIndex = scheduleRampTest ? days.indexOf("quality") : -1;
@@ -198,10 +205,11 @@ export function generateWeeklyPlan(
   input: GenerateWeeklyPlanInput
 ): PlannedSessionDraft[] {
   const daysSince = daysSinceLastCyclingActivity(input.lastCyclingActivityDate, input.today);
+  const maxRideMinutes = input.maxRideMinutes ?? RIDE_LIMITS.default;
 
   if (daysSince >= REACCLIMATIZATION_THRESHOLD_DAYS) {
     const discountPct = getReacclimatizationDiscountPct(daysSince);
-    return buildReacclimatizationWeek(input.weekStartDate, discountPct, input.currentFtpWatts);
+    return buildReacclimatizationWeek(input.weekStartDate, discountPct, input.currentFtpWatts, maxRideMinutes);
   }
 
   const weeklyTssTarget = computeWeeklyTssTarget(input.hoursPerWeek);
@@ -209,5 +217,5 @@ export function generateWeeklyPlan(
   const strengthDays = input.strengthDaysPerWeek ?? 0;
 
   const scheduleRampTest = input.currentFtpWatts == null && input.recentCyclingRides14d >= RAMP_TEST_MIN_RIDES;
-  return buildNormalWeek(input.weekStartDate, weeklyTssTarget, qualityDays, strengthDays, scheduleRampTest);
+  return buildNormalWeek(input.weekStartDate, weeklyTssTarget, qualityDays, strengthDays, scheduleRampTest, maxRideMinutes);
 }

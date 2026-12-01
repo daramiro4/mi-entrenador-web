@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GarminPreviewContext, GarminWorkoutPreview } from "./garmin";
-import { describeFtpBasis, describePreviewDetail, repsFromLabel } from "./garmin-preview-detail";
+import { describeFtpBasis, describePreviewDetail, formatStepMinutes, repsFromLabel } from "./garmin-preview-detail";
 
 const ctx = (over: Partial<GarminPreviewContext> = {}): GarminPreviewContext => ({
   date: "2026-11-20",
@@ -75,5 +75,14 @@ describe("describeFtpBasis", () => {
 
   it("sin descuentos solo da la línea del FTP", () => {
     expect(describeFtpBasis(ctx({ ftp_source: "provisional" }))).toHaveLength(1);
+  });
+});
+
+describe("formatStepMinutes", () => {
+  it("segundos para pasos de menos de un minuto, minutos con coma decimal para el resto", () => {
+    expect(formatStepMinutes(0.5)).toBe("30 s");
+    expect(formatStepMinutes(2)).toBe("2 min");
+    expect(formatStepMinutes(3.5)).toBe("3,5 min");
+    expect(formatStepMinutes(22)).toBe("22 min");
   });
 });

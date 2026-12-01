@@ -189,3 +189,38 @@ describe("generateWeeklyPlan", () => {
     expect(normalWeek({ currentFtpWatts: 220, recentCyclingRides14d: 6 }).some((d) => d.notes?.kind === "ramp_test")).toBe(false);
   });
 });
+
+describe("tope de duración del rodillo (maxRideMinutes)", () => {
+  const base = {
+    weekStartDate: "2026-12-07",
+    goalType: "ftp_improvement" as const,
+    focusAreas: [],
+    hoursPerWeek: 8,
+    strengthDaysPerWeek: 2,
+    currentFtpWatts: 250,
+    recentCyclingRides14d: 5,
+    lastCyclingActivityDate: "2026-12-05",
+    today: "2026-12-07",
+  };
+
+  it("las Z2 no pasan de ~60 min (49 TSS) por defecto, aunque el objetivo semanal pida más", () => {
+    const week = generateWeeklyPlan(base);
+    const z2 = week.filter((d) => d.session_type === "z2");
+    expect(z2.length).toBeGreaterThan(0);
+    for (const day of z2) expect(day.planned_tss).toBeLessThanOrEqual(49);
+  });
+
+  it("un tope mayor deja más TSS en las Z2; uno menor, menos", () => {
+    const tssOf = (maxRideMinutes: number) =>
+      generateWeeklyPlan({ ...base, maxRideMinutes }).find((d) => d.session_type === "z2")!.planned_tss!;
+    expect(tssOf(30)).toBe(24);
+    expect(tssOf(120)).toBeGreaterThan(tssOf(60));
+  });
+
+  it("la reaclimatación también respeta el tope", () => {
+    const week = generateWeeklyPlan({ ...base, lastCyclingActivityDate: "2026-10-01", maxRideMinutes: 45 });
+    const z2 = week.filter((d) => d.session_type === "z2");
+    expect(z2.every((d) => d.notes?.duration_minutes === 45)).toBe(true);
+  });
+});
+

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "./supabase/database.types";
+import type { GoalsUpdate } from "./goals";
 import type { NewSeasonInput, Season } from "./types";
 
 type TypedSupabaseClient = SupabaseClient<Database>;
@@ -89,4 +90,37 @@ export async function setSeasonProvisionalFtp(
   const notes = { ...(season.notes ?? {}), provisional_ftp_watts: watts } as Json;
   const { error } = await supabase.from("seasons").update({ notes }).eq("id", season.id).eq("user_id", userId);
   if (error) throw new Error(`No se pudo guardar el FTP provisional: ${error.message}`);
+}
+
+/** Guarda la duración máxima de rodillo en `seasons.notes` (mezcla con el resto de notas). */
+export async function setSeasonMaxRideMinutes(
+  supabase: TypedSupabaseClient,
+  userId: string,
+  season: Season,
+  minutes: number
+): Promise<void> {
+  const notes = { ...(season.notes ?? {}), max_ride_minutes: minutes } as Json;
+  const { error } = await supabase.from("seasons").update({ notes }).eq("id", season.id).eq("user_id", userId);
+  if (error) throw new Error(`No se pudo guardar la duración máxima: ${error.message}`);
+}
+
+/** Guarda los objetivos de la temporada activa (lib/goals.ts). No toca `ftp_history` ni el plan ya generado. */
+export async function updateSeasonGoals(
+  supabase: TypedSupabaseClient,
+  userId: string,
+  season: Season,
+  update: GoalsUpdate
+): Promise<void> {
+  const { error } = await supabase
+    .from("seasons")
+    .update({
+      goal_type: update.goal_type,
+      target_ftp: update.target_ftp,
+      target_date: update.target_date,
+      focus_areas: update.focus_areas,
+      notes: update.notes as unknown as Json,
+    })
+    .eq("id", season.id)
+    .eq("user_id", userId);
+  if (error) throw new Error(`No se pudieron guardar los objetivos: ${error.message}`);
 }

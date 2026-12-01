@@ -5,7 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getActiveSeason } from "@/lib/seasons";
 import { resolveBaseFtp } from "@/lib/ftp-base";
 import { hrAdjustedFtp, HR_ADJUSTMENT, z2PowerRange } from "@/lib/hr-adjustment";
-import { adaptationPhrase, buildHrvChart } from "@/lib/dashboard-v2";
+import { adaptationPhrase, buildHrvChart, SEASON_GOAL_LABEL } from "@/lib/dashboard-v2";
+import { describeSeasonGoal } from "@/lib/goals";
 import { DEMO_NARRATIVE, demoFtpHistory, demoHrv, demoWeek } from "@/lib/demo-data";
 import type { FatigueRecommendation } from "@/lib/types";
 import {
@@ -206,7 +207,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             {greeting(new Date().getHours(), profileName)}
           </h1>
         </div>
-        <SeasonPill goalType={season.goal_type} targetDate={season.target_date} />
+        <SeasonPill goalType={season.goal_type} targetDate={season.target_date} goalLabel={describeSeasonGoal(season, SEASON_GOAL_LABEL)} />
       </header>
 
       <div className="flex flex-col gap-6">

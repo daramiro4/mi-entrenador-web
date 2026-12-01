@@ -4,6 +4,9 @@ import { AppShell } from "@/components/ui/AppShell";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { PasswordForm } from "@/components/settings/PasswordForm";
 import { ProvisionalFtpForm } from "@/components/settings/ProvisionalFtpForm";
+import { MaxRideForm } from "@/components/settings/MaxRideForm";
+import { GoalsForm } from "@/components/settings/GoalsForm";
+import { resolveMaxRideMinutes } from "@/lib/ride-limits";
 import { getActiveSeason } from "@/lib/seasons";
 import { getLatestFtp } from "@/lib/metrics";
 
@@ -35,6 +38,40 @@ export default async function AjustesPage() {
               </p>
             )}
             {!latestFtp && <ProvisionalFtpForm initialWatts={season.notes?.provisional_ftp_watts ?? null} />}
+          </GlassCard>
+        )}
+        {season && (
+          <GlassCard>
+            <h2 className="mb-1 text-lg font-semibold">Objetivos</h2>
+            <p className="mb-4 text-sm text-label-2">
+              Puedes querer mejorar el FTP y el VO2max a la vez. La fecha de una carrera o evento es opcional.
+            </p>
+            {season.notes?.garmin_vo2max != null && (
+              <p className="mb-4 text-sm text-label-2">
+                Garmin Connect tiene registrado un VO2max de <strong>{season.notes.garmin_vo2max}</strong>
+                {season.notes.garmin_vo2max_sport === "cycling" ? " (ciclismo)" : ""}
+                {season.notes.garmin_vo2max_date ? ` (leído el ${season.notes.garmin_vo2max_date})` : ""}.
+              </p>
+            )}
+            <GoalsForm
+              initial={{
+                wantsFtp: season.goal_type === "ftp_improvement" && (season.target_ftp != null || !(season.focus_areas ?? []).includes("vo2max")),
+                targetFtp: season.target_ftp != null ? String(season.target_ftp) : "",
+                wantsVo2max: (season.focus_areas ?? []).includes("vo2max"),
+                targetVo2max: season.notes?.target_vo2max != null ? String(season.notes.target_vo2max) : "",
+                eventDate: season.target_date ?? "",
+                eventName: season.notes?.event_type ?? "",
+              }}
+            />
+          </GlassCard>
+        )}
+        {season && (
+          <GlassCard>
+            <h2 className="mb-1 text-lg font-semibold">Rodillo</h2>
+            <p className="mb-4 text-sm text-label-2">
+              Duración máxima de una salida de Z2. Las sesiones del plan y lo que envías a Garmin no pasan de aquí.
+            </p>
+            <MaxRideForm initialMinutes={resolveMaxRideMinutes(season.notes)} />
           </GlassCard>
         )}
         <GlassCard>

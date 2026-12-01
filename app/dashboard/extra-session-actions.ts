@@ -67,8 +67,31 @@ export async function suggestExtraSessionAction(): Promise<SuggestExtraSessionRe
   return { ok: true, suggestion, preview: preview.preview };
 }
 
+/** Vista previa de la misma variante con o sin "picante" (solo aplica a `hr_z2`). */
+export async function previewExtraSessionAction(
+  variant: ExtraSessionVariant,
+  spice: boolean
+): Promise<{ ok: true; preview: GarminWorkoutPreview } | { ok: false; error: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  if (!EXTRA_SESSION_VARIANTS.includes(variant)) {
+    return { ok: false, error: "Variante de sesión extra no válida." };
+  }
+
+  const result = await previewExtraSessionForGarmin(variant, todayISODate(), spice && variant === "hr_z2");
+  if (!result.ok || !result.preview) {
+    return { ok: false, error: result.error ?? "No se pudo generar la vista previa." };
+  }
+  return { ok: true, preview: result.preview };
+}
+
 export async function sendExtraSessionAction(
-  variant: ExtraSessionVariant
+  variant: ExtraSessionVariant,
+  spice = false
 ): Promise<SendToGarminResult> {
   const supabase = await createClient();
   const {
@@ -83,5 +106,5 @@ export async function sendExtraSessionAction(
     return { ok: false, error: "Variante de sesión extra no válida." };
   }
 
-  return sendExtraSessionToGarmin(variant, todayISODate());
+  return sendExtraSessionToGarmin(variant, todayISODate(), spice && variant === "hr_z2");
 }

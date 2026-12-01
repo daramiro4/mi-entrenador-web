@@ -2,17 +2,19 @@
 
 import { useState, useTransition } from "react";
 import {
+  previewExtraSessionAction,
   sendExtraSessionAction,
   suggestExtraSessionAction,
 } from "@/app/dashboard/extra-session-actions";
 import { Button } from "@/components/ui/Button";
 import type { ExtraSessionVariant } from "@/lib/extra-session";
 import type { GarminWorkoutPreview } from "@/lib/garmin";
+import { formatStepMinutes } from "@/lib/garmin-preview-detail";
 
 type State =
   | { mode: "idle" }
   | { mode: "no_session"; reason: string }
-  | { mode: "previewing"; variant: ExtraSessionVariant; reason: string; preview: GarminWorkoutPreview }
+  | { mode: "previewing"; variant: ExtraSessionVariant; reason: string; preview: GarminWorkoutPreview; spice: boolean }
   | { mode: "sent" };
 
 /**
@@ -42,14 +44,28 @@ export function ExtraSessionButton() {
         variant: result.suggestion.variant,
         reason: result.suggestion.reason,
         preview: result.preview,
+        spice: false,
       });
     });
   };
 
-  const handleConfirm = (variant: ExtraSessionVariant) => {
+  // "Picante" opcional (solo en la Z2): vuelve a pedir la vista previa con los bloques en Z4.
+  const handleSpiceChange = (variant: ExtraSessionVariant, reason: string, spice: boolean) => {
     setError(null);
     startTransition(async () => {
-      const result = await sendExtraSessionAction(variant);
+      const result = await previewExtraSessionAction(variant, spice);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setState({ mode: "previewing", variant, reason, preview: result.preview, spice });
+    });
+  };
+
+  const handleConfirm = (variant: ExtraSessionVariant, spice: boolean) => {
+    setError(null);
+    startTransition(async () => {
+      const result = await sendExtraSessionAction(variant, spice);
       if (!result.ok) {
         setError(result.error);
         return;
@@ -94,13 +110,24 @@ export function ExtraSessionButton() {
           <ul className="space-y-1">
             {state.preview.steps.map((step, index) => (
               <li key={index} className="text-xs text-paper">
-                {step.label} · {step.duration_minutes} min
+                {step.label} · {formatStepMinutes(step.duration_minutes)}
                 {step.target_hr_zone != null && ` · Z${step.target_hr_zone}`}
               </li>
             ))}
           </ul>
+          {state.variant === "hr_z2" && (
+            <label className="flex min-h-11 items-center gap-2 text-xs text-paper">
+              <input
+                type="checkbox"
+                checked={state.spice}
+                disabled={isPending}
+                onChange={(e) => handleSpiceChange(state.variant, state.reason, e.target.checked)}
+              />
+              Añadir picante (3 × 2 min en Z4)
+            </label>
+          )}
           <div className="flex flex-wrap gap-2 pt-1">
-            <Button type="button" variant="secondary" disabled={isPending} onClick={() => handleConfirm(state.variant)}>
+            <Button type="button" variant="secondary" disabled={isPending} onClick={() => handleConfirm(state.variant, state.spice)}>
               {isPending ? "Enviando..." : "Enviar al reloj"}
             </Button>
             <Button type="button" variant="ghost" disabled={isPending} onClick={handleCancel}>
