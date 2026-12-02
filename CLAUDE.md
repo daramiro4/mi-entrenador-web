@@ -80,6 +80,19 @@ Ya existe:
 - La capa diaria adaptativa **pospone** el test (en vez de degradarlo) si la recomendación es precaución/descanso;
   solo si no hay huecos libres esa semana se degrada a Z2 con TSS propio (45 min).
 
+### Post-Fase-D: resultado del test y actualización periódica del FTP (2026-12-02)
+
+- **Resultado del test** (`lib/ramp-test.ts`, `RampTestResultCard`): con el test hecho y una salida con potencia, el
+  dashboard ofrece guardar FTP = 75 % del mejor minuto (`raw_data.maxAvgPower_60` del resumen de Garmin), editable, o
+  descartar. Escribe `ftp_history` (`method: ramp_test`); `planned_sessions.notes.ramp_result` marca que ya se resolvió.
+- **Celebración** (`FtpCelebration`): confeti + número que sube si es el primer FTP medido o un récord; mensaje sobrio si
+  es igual o menor. Sin animación con `prefers-reduced-motion`. Vista previa en `/ui/preview/ftp`.
+- **Actualización sin test** (`lib/ftp-suggestion.ts`, `FtpSuggestionCard`): pasadas 3 semanas desde el último FTP
+  medido, propone subirlo si el 95 % del mejor 20 min (`maxAvgPower_1200`, últimas 6 semanas) o el FTP de Garmin superan
+  el medido en >= 3 %. Solo SUBE y siempre pide confirmación (editable). Guarda `ftp_history` con `method: estimated`.
+  "Ahora no" se recuerda en `seasons.notes.ftp_suggestion_dismissed` (21 días, salvo que el candidato suba). A las 10
+  semanas sin medir y sin propuesta, avisa de repetir el test. Sin FTP medido no propone nada (falta el test).
+
 ### Post-Fase-D: sesiones de fuerza en el panel del día
 `strength_sessions` existía en el esquema pero no se mostraba en ningún sitio — hecho, solo lectura, en el panel de detalle del día (`components/dashboard/PlannedSessionActions.tsx`). Cuando una sesión `strength` está `done`/`skipped` y tiene `actual_activity_id` enlazado, el panel hace join por `activity_id` contra `strength_sessions` (`lib/strength-sessions.ts: getStrengthSessionsForWeek`, mismo patrón que `getActivitiesForWeek`) y lista cada ejercicio (`series×reps @ peso`). **Recorte deliberado, confirmado con el usuario**: no hay vista de historial de fuerza aparte — solo este panel puntual. No se toca la escritura de `strength_sessions` (sigue viniendo de fuera de esta app) ni `activity_id` se rellena aquí — si nunca se enlazó desde el origen, el panel simplemente no muestra nada.
 

@@ -48,6 +48,8 @@ import { ChangeGoalButton } from "@/components/dashboard/ChangeGoalButton";
 import { DashboardSyncEffect } from "@/components/dashboard/DashboardSyncEffect";
 import { RampTestResultCard } from "@/components/dashboard/RampTestResultCard";
 import { findPendingRampResult } from "@/lib/ramp-test";
+import { FtpSuggestionCard } from "@/components/dashboard/FtpSuggestionCard";
+import { proposeFtpUpdate } from "@/lib/ftp-suggestion";
 import { FtpProgressionChart } from "@/components/dashboard/FtpProgressionChart";
 import { FitnessTrendChart } from "@/components/dashboard/FitnessTrendChart";
 import { DailyHealthCard } from "@/components/dashboard/DailyHealthCard";
@@ -114,6 +116,18 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   // Test de rampa hecho con potencia y aún sin resolver (guardar/descartar el FTP). Las últimas 12 semanas bastan.
   const pendingRamp = findPendingRampResult(plannedSince84, activities84);
+
+  // Actualización periódica del FTP sin test nuevo (mejor 20 min o FTP de Garmin). No compite con la tarjeta del test.
+  const ftpProposal =
+    pendingRamp || !latestFtp
+      ? null
+      : proposeFtpUpdate({
+          today,
+          measured: { ftp_watts: Number(latestFtp.ftp_watts), date: latestFtp.date },
+          garminFtp: season.notes?.garmin_ftp_watts ?? null,
+          activities: activities84,
+          dismissed: season.notes?.ftp_suggestion_dismissed ?? null,
+        });
 
   const strengthActivityIds = recentActivities
     .filter((a) => a.activity_type === "strength")
@@ -225,6 +239,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             previousFtp={latestFtp?.ftp_watts != null ? Number(latestFtp.ftp_watts) : null}
           />
         )}
+        {ftpProposal && latestFtp && <FtpSuggestionCard proposal={ftpProposal} measuredFtp={Number(latestFtp.ftp_watts)} />}
         {/* 2. Hero: anillo de fatiga + sesión de hoy */}
         <div className="flex flex-wrap gap-6">
           <div className="min-w-[280px] flex-1 basis-[340px]">

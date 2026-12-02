@@ -41,6 +41,8 @@ export interface SeasonNotes {
   garmin_vo2max?: number;
   garmin_vo2max_sport?: "cycling" | "generic";
   garmin_vo2max_date?: string;
+  /** Propuesta de actualizar el FTP descartada (lib/ftp-suggestion.ts): no vuelve a salir un tiempo salvo que el candidato suba. */
+  ftp_suggestion_dismissed?: { ftp_watts: number; date: string };
   event_type?: string;
   free_text?: string;
   weight_goal_capped?: boolean;

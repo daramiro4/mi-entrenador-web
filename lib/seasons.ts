@@ -92,6 +92,18 @@ export async function setSeasonProvisionalFtp(
   if (error) throw new Error(`No se pudo guardar el FTP provisional: ${error.message}`);
 }
 
+/** Recuerda qué propuesta de FTP descartó el usuario y cuándo (`seasons.notes.ftp_suggestion_dismissed`). */
+export async function setSeasonFtpSuggestionDismissed(
+  supabase: TypedSupabaseClient,
+  userId: string,
+  season: Season,
+  dismissed: { ftp_watts: number; date: string }
+): Promise<void> {
+  const notes = { ...(season.notes ?? {}), ftp_suggestion_dismissed: dismissed } as Json;
+  const { error } = await supabase.from("seasons").update({ notes }).eq("id", season.id).eq("user_id", userId);
+  if (error) throw new Error(`No se pudo guardar el descarte: ${error.message}`);
+}
+
 /** Guarda la duración máxima de rodillo en `seasons.notes` (mezcla con el resto de notas). */
 export async function setSeasonMaxRideMinutes(
   supabase: TypedSupabaseClient,
