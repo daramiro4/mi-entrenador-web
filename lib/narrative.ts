@@ -221,17 +221,23 @@ export async function generateWeeklyNarrativeText(prompt: string, options: Gener
   return text.trim();
 }
 
+export interface GroundedNarrative {
+  text: string;
+  /** "ai": texto de Gemini con las cifras comprobadas; "fallback": resumen sin IA (Gemini falló o inventó cifras). */
+  source: "ai" | "fallback";
+}
+
 /**
  * Narrativa semanal comprobada: temperatura baja, y si el texto trae cifras que no están en los datos se reintenta
  * una vez avisando; si vuelve a fallar (o Gemini no responde) se usa el resumen sin IA.
  */
-export async function generateGroundedWeeklyNarrative(
+export async function generateGroundedWeeklyNarrativeDetailed(
   sessions: PlannedSession[],
   weekStartDate: string,
   activities: ActivityRow[],
   fatigue: Pick<FatigueIndexRow, "date" | "recommendation">[],
   generate: (prompt: string, options?: GenerateOptions) => Promise<string> = generateWeeklyNarrativeText
-): Promise<string> {
+): Promise<GroundedNarrative> {
   const facts = buildWeekFacts(sessions, weekStartDate, activities, fatigue);
   const allowed = allowedNumbers(facts);
   const prompt = buildWeeklyNarrativePrompt(sessions, weekStartDate, activities, fatigue);
@@ -247,9 +253,19 @@ export async function generateGroundedWeeklyNarrative(
       );
       bad = ungroundedNumbers(text, allowed);
     }
-    return bad.length > 0 ? buildFallbackNarrative(facts) : text;
+    return bad.length > 0 ? { text: buildFallbackNarrative(facts), source: "fallback" } : { text, source: "ai" };
   } catch (e) {
     console.error("Narrativa semanal: Gemini falló, se usa el resumen sin IA:", e instanceof Error ? e.message : e);
-    return buildFallbackNarrative(facts);
+    return { text: buildFallbackNarrative(facts), source: "fallback" };
   }
+}
+
+export async function generateGroundedWeeklyNarrative(
+  sessions: PlannedSession[],
+  weekStartDate: string,
+  activities: ActivityRow[],
+  fatigue: Pick<FatigueIndexRow, "date" | "recommendation">[],
+  generate: (prompt: string, options?: GenerateOptions) => Promise<string> = generateWeeklyNarrativeText
+): Promise<string> {
+  return (await generateGroundedWeeklyNarrativeDetailed(sessions, weekStartDate, activities, fatigue, generate)).text;
 }

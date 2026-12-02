@@ -60,3 +60,27 @@ export async function insertWeeklyNarrative(
     throw new Error(`No se pudo guardar la narrativa semanal: ${error.message}`);
   }
 }
+
+export async function listWeeklyNarratives(supabase: TypedSupabaseClient, userId: string): Promise<WeeklyNarrative[]> {
+  const { data, error } = await supabase
+    .from("weekly_narratives")
+    .select("*")
+    .eq("user_id", userId)
+    .order("week_start_date", { ascending: false });
+  if (error) throw new Error(`No se pudieron obtener las narrativas semanales: ${error.message}`);
+  return data;
+}
+
+export async function updateWeeklyNarrativeText(
+  supabase: TypedSupabaseClient,
+  userId: string,
+  narrativeId: number,
+  narrative: string
+): Promise<void> {
+  const { error } = await supabase
+    .from("weekly_narratives")
+    .update({ narrative })
+    .eq("id", narrativeId)
+    .eq("user_id", userId);
+  if (error) throw new Error(`No se pudo actualizar la narrativa semanal: ${error.message}`);
+}

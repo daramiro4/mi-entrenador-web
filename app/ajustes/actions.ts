@@ -7,6 +7,11 @@ import { getActiveSeason, setSeasonMaxRideMinutes, setSeasonProvisionalFtp, upda
 import { buildGoalsUpdate, type GoalsInput } from "@/lib/goals";
 import { validateMaxRideMinutes } from "@/lib/ride-limits";
 import { todayISODate } from "@/lib/week";
+import { getPlannedSessionsForWeek } from "@/lib/planned-sessions";
+import { getActivitiesForWeek } from "@/lib/activities";
+import { getFatigueIndexHistory } from "@/lib/metrics";
+import { generateGroundedWeeklyNarrativeDetailed } from "@/lib/narrative";
+import { listWeeklyNarratives, updateWeeklyNarrativeText } from "@/lib/weekly-narratives";
 import { validateProvisionalFtp } from "@/lib/ftp-base";
 
 export type SaveFtpResult = { ok: true; value: number } | { ok: false; error: string };
@@ -73,4 +78,45 @@ export async function saveGoalsAction(input: GoalsInput): Promise<SaveGoalsResul
   revalidatePath("/ajustes");
   revalidatePath("/dashboard");
   return { ok: true };
+}
+
+export type RegenerateNarrativesResult =
+  | { ok: true; regenerated: number; fallback: number; skipped: number }
+  | { ok: false; error: string };
+
+/**
+ * Regenera las narrativas semanales ya guardadas con el prompt actual (datos reales, tono honesto, cifras
+ * comprobadas). Sobrescribe el texto; las semanas sin sesiones se dejan como están.
+ */
+export async function regenerateWeeklyNarrativesAction(): Promise<RegenerateNarrativesResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const narratives = await listWeeklyNarratives(supabase, user.id);
+  if (narratives.length === 0) return { ok: false, error: "No hay narrativas guardadas que regenerar." };
+
+  const results = await Promise.all(
+    narratives.map(async (n) => {
+      const sessions = await getPlannedSessionsForWeek(supabase, user.id, n.week_start_date);
+      if (sessions.length === 0) return "skipped" as const;
+      const [activities, fatigue] = await Promise.all([
+        getActivitiesForWeek(supabase, user.id, n.week_start_date),
+        getFatigueIndexHistory(supabase, user.id, n.week_start_date),
+      ]);
+      const result = await generateGroundedWeeklyNarrativeDetailed(sessions, n.week_start_date, activities, fatigue);
+      await updateWeeklyNarrativeText(supabase, user.id, n.id, result.text);
+      return result.source;
+    })
+  );
+
+  revalidatePath("/dashboard");
+  return {
+    ok: true,
+    regenerated: results.filter((r) => r === "ai").length,
+    fallback: results.filter((r) => r === "fallback").length,
+    skipped: results.filter((r) => r === "skipped").length,
+  };
 }

@@ -6,6 +6,7 @@ import { PasswordForm } from "@/components/settings/PasswordForm";
 import { ProvisionalFtpForm } from "@/components/settings/ProvisionalFtpForm";
 import { MaxRideForm } from "@/components/settings/MaxRideForm";
 import { GoalsForm } from "@/components/settings/GoalsForm";
+import { RegenerateNarrativesButton } from "@/components/settings/RegenerateNarrativesButton";
 import { resolveMaxRideMinutes } from "@/lib/ride-limits";
 import { getActiveSeason } from "@/lib/seasons";
 import { getLatestFtp } from "@/lib/metrics";
@@ -74,6 +75,13 @@ export default async function AjustesPage() {
             <MaxRideForm initialMinutes={resolveMaxRideMinutes(season.notes)} />
           </GlassCard>
         )}
+        <GlassCard>
+          <h2 className="mb-1 text-lg font-semibold">Narrativas semanales</h2>
+          <p className="mb-4 text-sm text-label-2">
+            Vuelve a escribir los resúmenes de semanas anteriores con los datos reales y un tono más honesto.
+          </p>
+          <RegenerateNarrativesButton />
+        </GlassCard>
         <GlassCard>
           <h2 className="mb-1 text-lg font-semibold">Contraseña</h2>
           <p className="mb-4 text-sm text-label-2">
