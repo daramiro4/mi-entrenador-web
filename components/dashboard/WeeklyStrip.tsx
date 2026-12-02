@@ -56,7 +56,8 @@ export function WeeklyStrip({
           const date = addDays(weekStartDate, index);
           const state = dayState(session, date, today);
           const isToday = state === "today" || date === today;
-          const isSelectable = !!session && session.session_type !== "rest";
+          // Un descanso de hoy o futuro también se puede tocar: sirve para ponerle el test de rampa.
+          const isSelectable = !!session && (session.session_type !== "rest" || date >= today);
           const isSelected = !!session && session.id === selectedId;
           const isMissed = state === "pending" && date < today;
           const stateText = isMissed ? "Sin hacer" : DAY_STATE_LABEL[state];

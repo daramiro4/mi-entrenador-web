@@ -4,12 +4,15 @@ import { useState, useTransition } from "react";
 import {
   markPlannedSessionDoneAction,
   postponePlannedSessionAction,
+  revertRampTestAction,
+  scheduleRampTestAction,
   skipPlannedSessionAction,
   undoPlannedSessionStatusAction,
 } from "@/app/dashboard/planned-session-actions";
 import { PLANNED_SESSION_STATUS_LABEL, RAMP_TEST_LABEL, SESSION_TYPE_LABEL, isRampTest } from "@/lib/labels";
 import type { ActivityRow, HrZoneSeconds, PlannedSession, StrengthSessionRow } from "@/lib/types";
 import { getValidMoveTargets } from "@/lib/postpone";
+import { canRevertRampTest, canScheduleRampTest } from "@/lib/ramp-schedule";
 import { getValidRedistributionDates } from "@/lib/redistribute";
 import { formatHrZoneMinutes } from "@/lib/hr-zones";
 import { describeHrAdjustment } from "@/lib/hr-adjustment";
@@ -188,6 +191,34 @@ export function PlannedSessionActions({
   const isPast = session.date < today;
   const redistributeDates = getValidRedistributionDates(weekSessions, session, today);
 
+  const canRamp = canScheduleRampTest(session, weekSessions, today);
+  const canRevertRamp = canRevertRampTest(session);
+
+  // Día de descanso: lo único que se puede hacer desde aquí es ponerle el test de rampa.
+  if (session.session_type === "rest") {
+    return (
+      <div className={wrapperClass}>
+        <span className="text-sm text-paper">{SESSION_TYPE_LABEL.rest}</span>
+        <p className="text-xs text-label-2">
+          Con las piernas frescas: lo ideal es hacerlo tras un día de descanso o de Z2 suave y habiendo dormido bien.
+        </p>
+        {canRamp && (
+          <div>
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => runAction(() => scheduleRampTestAction(session.id))}
+              className="inline-flex min-h-11 items-center rounded-full bg-surface-2 px-4 text-sm font-medium text-label hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+            >
+              Hacer test de rampa este día
+            </button>
+          </div>
+        )}
+        {error && <p className="text-xs text-fatiga">{error}</p>}
+      </div>
+    );
+  }
+
   const handleSkipClick = () => {
     if (session.planned_tss == null) {
       runAction(() => skipPlannedSessionAction(session.id, null));
@@ -235,6 +266,26 @@ export function PlannedSessionActions({
           >
             Mover
           </button>
+          {canRamp && (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => runAction(() => scheduleRampTestAction(session.id))}
+              className="inline-flex min-h-11 items-center rounded-full bg-surface-2 px-4 text-sm font-medium text-label hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+            >
+              Hacer test de rampa
+            </button>
+          )}
+          {canRevertRamp && (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => runAction(() => revertRampTestAction(session.id))}
+              className="inline-flex min-h-11 items-center rounded-full bg-surface-2 px-4 text-sm font-medium text-label hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+            >
+              Quitar test de rampa
+            </button>
+          )}
         </div>
       )}
 

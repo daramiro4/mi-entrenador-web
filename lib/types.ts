@@ -60,6 +60,13 @@ export interface PlannedSessionNotes {
   hr_adjustment?: HrAdjustmentRecord;
   /** Reseña de IA del entreno hecho (lib/session-review.ts); `activity_id` ata la reseña a la actividad enlazada. */
   review?: { text: string; generated_at: string; activity_id: number };
+  /** Sesión original cuando el usuario la convirtió a mano en test de rampa (lib/ramp-schedule.ts); permite deshacerlo. */
+  ramp_converted_from?: {
+    session_type: SessionType;
+    planned_tss: number | null;
+    status: "planned" | "degraded";
+    notes: PlannedSessionNotes | null;
+  };
   /** Resultado del test de rampa una vez guardado el FTP o descartado (lib/ramp-test.ts); su presencia oculta la tarjeta. */
   ramp_result?: RampResultRecord;
   /** Día original (YYYY-MM-DD) si la sesión se movió a mano a otra fecha; se muestra en el panel del día. */

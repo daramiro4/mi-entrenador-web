@@ -7,6 +7,7 @@ import {
   getPlannedSessionById,
   getPlannedSessionsForWeek,
   movePlannedSession,
+  replacePlannedSessionContent,
   setPlannedSessionTss,
   skipPlannedSessionWithRedistribution,
   updatePlannedSessionStatus,
@@ -14,6 +15,12 @@ import {
 import { getValidMoveTargets } from "@/lib/postpone";
 import { getValidRedistributionDates } from "@/lib/redistribute";
 import { getMondayOfWeek, todayISODate } from "@/lib/week";
+import {
+  canRevertRampTest,
+  canScheduleRampTest,
+  rampTestConversionPatch,
+  rampTestRevertPatch,
+} from "@/lib/ramp-schedule";
 
 export interface PlannedSessionActionResult {
   ok: boolean;
@@ -166,6 +173,44 @@ export async function postponePlannedSessionAction(
     swapWith: target.swapWith,
     restSessionId: restSession?.id ?? null,
   });
+  revalidatePath("/dashboard");
+  return { ok: true, error: null };
+}
+
+/** Convierte esta sesión (Z2, calidad o descanso) en el test de rampa de la semana. Se puede deshacer. */
+export async function scheduleRampTestAction(plannedSessionId: string): Promise<PlannedSessionActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const session = await getPlannedSessionById(supabase, user.id, plannedSessionId);
+  if (!session) return { ok: false, error: "No se encontró la sesión planificada." };
+
+  const weekSessions = await getPlannedSessionsForWeek(supabase, user.id, getMondayOfWeek(session.date));
+  if (!canScheduleRampTest(session, weekSessions, todayISODate())) {
+    return { ok: false, error: "Esta sesión no se puede convertir en test de rampa (ya hay uno esa semana, o es una sesión pasada o hecha)." };
+  }
+
+  await replacePlannedSessionContent(supabase, user.id, session.id, rampTestConversionPatch(session));
+  revalidatePath("/dashboard");
+  return { ok: true, error: null };
+}
+
+/** Quita un test de rampa añadido a mano y devuelve la sesión a lo que era. */
+export async function revertRampTestAction(plannedSessionId: string): Promise<PlannedSessionActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const session = await getPlannedSessionById(supabase, user.id, plannedSessionId);
+  if (!session) return { ok: false, error: "No se encontró la sesión planificada." };
+  if (!canRevertRampTest(session)) return { ok: false, error: "Este test de rampa no se puede quitar." };
+
+  await replacePlannedSessionContent(supabase, user.id, session.id, rampTestRevertPatch(session));
   revalidatePath("/dashboard");
   return { ok: true, error: null };
 }

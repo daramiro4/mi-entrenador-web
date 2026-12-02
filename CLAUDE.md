@@ -77,6 +77,9 @@ Ya existe:
   envía a Garmin como rampa (`ramp_test: true`; el bot construye escalones de 1 min en ERG, ver `_build_ramp_test_workout`).
 - Solo lo completa una salida **con potencia** y ≥ 20 min (`lib/activity-matching.ts`); una sin potencia no lo cierra,
   así que sigue pendiente y se reprograma.
+- **Añadirlo a mano** (`lib/ramp-schedule.ts`): desde el calendario, una Z2, calidad o descanso de hoy/futuro se
+  convierte en el test ("Hacer test de rampa"; en descansos, tocando el día). Un solo test pendiente por semana. Guarda
+  la sesión original en `notes.ramp_converted_from` para "Quitar test de rampa" (solo los añadidos a mano).
 - La capa diaria adaptativa **pospone** el test (en vez de degradarlo) si la recomendación es precaución/descanso;
   solo si no hay huecos libres esa semana se degrada a Z2 con TSS propio (45 min).
 

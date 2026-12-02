@@ -286,3 +286,23 @@ export async function mergePlannedSessionNotes(
   const { error } = await supabase.from("planned_sessions").update({ notes }).eq("id", session.id).eq("user_id", userId);
   if (error) throw new Error(`No se pudieron guardar las notas de la sesión: ${error.message}`);
 }
+
+/** Reescribe tipo, TSS, estado y notas de una sesión (convertir en test de rampa o deshacerlo, lib/ramp-schedule.ts). */
+export async function replacePlannedSessionContent(
+  supabase: TypedSupabaseClient,
+  userId: string,
+  plannedSessionId: string,
+  patch: { session_type: SessionType; planned_tss: number | null; status: PlannedSessionStatus; notes: PlannedSessionNotes | null }
+): Promise<void> {
+  const { error } = await supabase
+    .from("planned_sessions")
+    .update({
+      session_type: patch.session_type,
+      planned_tss: patch.planned_tss,
+      status: patch.status,
+      notes: patch.notes as unknown as Json,
+    })
+    .eq("id", plannedSessionId)
+    .eq("user_id", userId);
+  if (error) throw new Error(`No se pudo actualizar la sesión: ${error.message}`);
+}
