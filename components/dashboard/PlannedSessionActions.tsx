@@ -7,7 +7,7 @@ import {
   skipPlannedSessionAction,
   undoPlannedSessionStatusAction,
 } from "@/app/dashboard/planned-session-actions";
-import { PLANNED_SESSION_STATUS_LABEL, SESSION_TYPE_LABEL } from "@/lib/labels";
+import { PLANNED_SESSION_STATUS_LABEL, RAMP_TEST_LABEL, SESSION_TYPE_LABEL, isRampTest } from "@/lib/labels";
 import type { ActivityRow, HrZoneSeconds, PlannedSession, StrengthSessionRow } from "@/lib/types";
 import { getValidMoveTargets } from "@/lib/postpone";
 import { getValidRedistributionDates } from "@/lib/redistribute";
@@ -132,7 +132,7 @@ export function PlannedSessionActions({
     return (
       <div className={wrapperClass}>
         <div className="flex items-center justify-between">
-          <span className="text-sm text-paper">{SESSION_TYPE_LABEL[session.session_type]}</span>
+          <span className="text-sm text-paper">{isRampTest(session) ? RAMP_TEST_LABEL : SESSION_TYPE_LABEL[session.session_type]}</span>
           <div className="flex items-center gap-3">
             <span className="text-xs text-fog">
               {PLANNED_SESSION_STATUS_LABEL[session.status]}
@@ -198,7 +198,7 @@ export function PlannedSessionActions({
 
   return (
     <div className={wrapperClass}>
-      {!embedded && <span className="text-sm text-paper">{SESSION_TYPE_LABEL[session.session_type]}</span>}
+      {!embedded && <span className="text-sm text-paper">{isRampTest(session) ? RAMP_TEST_LABEL : SESSION_TYPE_LABEL[session.session_type]}</span>}
       {isPast && (
         <p className="text-xs text-label-2">
           Sin hacer ({formatDayLabel(session.date)}). Márcala hecha, sáltala o muévela a hoy u otro día.

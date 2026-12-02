@@ -104,3 +104,10 @@ export function getFtpMethodColorClass(method: string | null): string {
   if (method == null) return "text-fog border-fog";
   return FTP_METHOD_COLOR_CLASS[method] ?? "text-fog border-fog";
 }
+
+/** Sesión de calidad que es el test de rampa (mide el FTP). Si se degradó a Z2 deja de serlo. */
+export function isRampTest(session: { session_type: string; notes?: { kind?: string } | null }): boolean {
+  return session.session_type === "quality" && session.notes?.kind === "ramp_test";
+}
+
+export const RAMP_TEST_LABEL = "Test de rampa";

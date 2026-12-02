@@ -6,6 +6,7 @@ import { Check } from "lucide-react";
 import { DAY_STATE_LABEL, dayState, type DayState } from "@/lib/dashboard-stats";
 import { addDays, getWeekdayIndex } from "@/lib/week";
 import type { ActivityRow, PlannedSession, SessionType, StrengthSessionRow } from "@/lib/types";
+import { isRampTest } from "@/lib/labels";
 import { PlannedSessionActions } from "./PlannedSessionActions";
 
 const DAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -66,7 +67,7 @@ export function WeeklyStrip({
               type="button"
               disabled={!isSelectable}
               aria-pressed={isSelectable ? isSelected : undefined}
-              aria-label={`${day}${session ? `, ${TYPE_SHORT[session.session_type] === "—" ? "descanso" : TYPE_SHORT[session.session_type]}` : ""}${session?.planned_tss != null ? `, ${session.planned_tss} TSS` : ""}, ${stateText}`}
+              aria-label={`${day}${session ? `, ${isRampTest(session) ? "test de rampa" : TYPE_SHORT[session.session_type] === "—" ? "descanso" : TYPE_SHORT[session.session_type]}` : ""}${session?.planned_tss != null ? `, ${session.planned_tss} TSS` : ""}, ${stateText}`}
               onClick={() => setSelectedId((current) => (current === session!.id ? null : session!.id))}
               className={`flex min-h-[92px] flex-col items-center justify-between rounded-[12px] border px-1 py-2 text-center transition-colors disabled:cursor-default ${
                 isToday ? "border-label" : "border-separator"
@@ -78,7 +79,11 @@ export function WeeklyStrip({
                 {isToday && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-volt" />}
                 {day}
               </span>
-              <span className="font-mono text-[11px] text-label-2">{session ? TYPE_SHORT[session.session_type] : ""}</span>
+              {session && isRampTest(session) ? (
+                <span className="rounded-full border border-ember px-1.5 font-mono text-[10px] font-semibold text-ember">TEST</span>
+              ) : (
+                <span className="font-mono text-[11px] text-label-2">{session ? TYPE_SHORT[session.session_type] : ""}</span>
+              )}
               <span className="font-mono text-sm text-label">{session?.planned_tss ?? "—"}</span>
               <span className="flex min-h-5 items-center justify-center text-[11px] text-label-2">
                 {state === "done" ? (

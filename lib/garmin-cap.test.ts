@@ -59,3 +59,20 @@ describe("tope de duración al enviar una Z2 a Garmin", () => {
     expect(body.planned_tss).toBe(80);
   });
 });
+
+describe("test de rampa", () => {
+  it("una calidad sin TSS marcada como ramp_test se envía con ramp_test y sin planned_tss", async () => {
+    const { body, result } = await sentBody(
+      session({ session_type: "quality", planned_tss: null, notes: { kind: "ramp_test" } })
+    );
+    expect(result.ok).toBe(true);
+    expect(body.ramp_test).toBe(true);
+    expect(body.planned_tss).toBeUndefined();
+    expect(body.duration_minutes).toBeUndefined();
+  });
+
+  it("una calidad normal sin TSS sigue fallando", async () => {
+    const result = await previewPlannedSessionForGarmin(session({ session_type: "quality", planned_tss: null }), ftp);
+    expect(result.ok).toBe(false);
+  });
+});

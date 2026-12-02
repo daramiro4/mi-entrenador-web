@@ -4,7 +4,7 @@ import { LinkButton } from "@/components/ui/Button";
 import { ExtraSessionButton } from "@/components/dashboard/ExtraSessionButton";
 import { SendToGarminButton } from "@/components/dashboard/SendToGarminButton";
 import { PlannedSessionActions } from "@/components/dashboard/PlannedSessionActions";
-import { PLANNED_SESSION_STATUS_LABEL } from "@/lib/labels";
+import { PLANNED_SESSION_STATUS_LABEL, RAMP_TEST_LABEL, isRampTest } from "@/lib/labels";
 import { SESSION_STRUCTURE } from "@/lib/dashboard-v2";
 import type { ActivityRow, PlannedSession, StrengthSessionRow } from "@/lib/types";
 
@@ -58,7 +58,7 @@ export function TodaySessionCard({
       <h2 id="hoy-title" className="text-xl">Sesión de hoy</h2>
       {todaySession ? (
         <>
-          <p className="mt-3 font-display text-[40px] font-extrabold leading-none sm:text-5xl">{SESSION_TITLE[todaySession.session_type]}</p>
+          <p className="mt-3 font-display text-[40px] font-extrabold leading-none sm:text-5xl">{isRampTest(todaySession) ? RAMP_TEST_LABEL : SESSION_TITLE[todaySession.session_type]}</p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Pill>{PLANNED_SESSION_STATUS_LABEL[todaySession.status]}</Pill>
             {notes?.duration_minutes != null && <Pill>{notes.duration_minutes} min</Pill>}

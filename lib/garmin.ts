@@ -3,6 +3,7 @@ import type { PlannedSession } from "./types";
 import { hrAdjustedFtp } from "./hr-adjustment";
 import { resolveBaseFtp, type FtpSource } from "./ftp-base";
 import { RIDE_LIMITS, z2MinutesForTss } from "./ride-limits";
+import { isRampTest } from "./labels";
 
 export interface SendToGarminResult {
   ok: boolean;
@@ -85,7 +86,10 @@ function buildGarminPayload(session: PlannedSession, ftp: FtpContext): GarminPay
     }
   }
 
-  if (session.planned_tss == null && durationMinutes == null) {
+  // El test de rampa es calidad sin TSS a propósito: el servicio construye la rampa a partir del FTP.
+  const rampTest = isRampTest(session);
+
+  if (!rampTest && session.planned_tss == null && durationMinutes == null) {
     return { ok: false, error: "La sesión no tiene un TSS planificado." };
   }
 
@@ -134,9 +138,11 @@ function buildGarminPayload(session: PlannedSession, ftp: FtpContext): GarminPay
       date: session.date,
       session_type: session.session_type,
       ftp_watts: ftpForZones,
-      ...(cappedPlannedTss != null
-        ? { planned_tss: cappedPlannedTss }
-        : { duration_minutes: durationMinutes }),
+      ...(rampTest
+        ? { ramp_test: true }
+        : cappedPlannedTss != null
+          ? { planned_tss: cappedPlannedTss }
+          : { duration_minutes: durationMinutes }),
     },
   };
 }
