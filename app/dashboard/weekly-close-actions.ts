@@ -6,7 +6,9 @@ import { getActiveSeason } from "@/lib/seasons";
 import { getPlannedSessionsForWeek } from "@/lib/planned-sessions";
 import { generateAndSaveWeeklyPlan } from "@/lib/weekly-plan";
 import { getWeeklyNarrativeForWeek, insertWeeklyNarrative } from "@/lib/weekly-narratives";
-import { buildWeeklyNarrativePrompt, generateWeeklyNarrativeText } from "@/lib/narrative";
+import { generateGroundedWeeklyNarrative } from "@/lib/narrative";
+import { getActivitiesForWeek } from "@/lib/activities";
+import { getFatigueIndexHistory } from "@/lib/metrics";
 import { addDays, getMondayOfWeek, todayISODate } from "@/lib/week";
 
 /**
@@ -53,8 +55,11 @@ export async function ensureCurrentWeekGeneratedAction(): Promise<void> {
     ]);
 
     if (previousWeekSessions.length > 0 && !existingNarrative) {
-      const prompt = buildWeeklyNarrativePrompt(previousWeekSessions, previousWeekStart);
-      const narrative = await generateWeeklyNarrativeText(prompt);
+      const [activities, fatigue] = await Promise.all([
+        getActivitiesForWeek(supabase, user.id, previousWeekStart),
+        getFatigueIndexHistory(supabase, user.id, previousWeekStart),
+      ]);
+      const narrative = await generateGroundedWeeklyNarrative(previousWeekSessions, previousWeekStart, activities, fatigue);
       await insertWeeklyNarrative(supabase, user.id, season.id, previousWeekStart, narrative);
     }
   } catch (narrativeError) {
