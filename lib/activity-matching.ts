@@ -1,3 +1,4 @@
+import { isRampTest } from "./labels";
 import type { ActivityRow, PlannedSession, SessionType } from "./types";
 
 /** `activity_type` requerido en `activities` para poder completar cada `session_type`. */
@@ -10,6 +11,15 @@ const SESSION_TYPE_TO_ACTIVITY_TYPE: Record<SessionType, string | null> = {
 
 /** Duración mínima (min) para que una actividad complete una sesión de OTRO día. */
 export const MIN_MINUTES_FOR_LATE_MATCH = 30;
+
+/** Duración mínima (min) de una salida para que cuente como test de rampa (calentamiento + rampa). */
+export const MIN_MINUTES_FOR_RAMP_TEST = 20;
+
+/** Un test de rampa solo lo completa una salida con potencia y duración suficiente: sin potencia no mide el FTP. */
+function completesSession(session: Pick<PlannedSession, "session_type" | "notes">, activity: ActivityRow): boolean {
+  if (!isRampTest(session)) return true;
+  return activity.avg_power != null && (activity.duration_minutes ?? 0) >= MIN_MINUTES_FOR_RAMP_TEST;
+}
 
 const MATCHABLE_STATUSES = new Set(["planned", "degraded"]);
 
@@ -31,7 +41,7 @@ export function findMatchingActivity(
   const requiredActivityType = SESSION_TYPE_TO_ACTIVITY_TYPE[session.session_type];
   if (!requiredActivityType) return null;
 
-  return activitiesOnDate.find((a) => a.activity_type === requiredActivityType) ?? null;
+  return activitiesOnDate.find((a) => a.activity_type === requiredActivityType && completesSession(session, a)) ?? null;
 }
 
 /**
@@ -52,7 +62,8 @@ export function findEarlierUnresolvedSession(
         MATCHABLE_STATUSES.has(s.status) &&
         s.actual_activity_id == null &&
         s.date < activity.date &&
-        SESSION_TYPE_TO_ACTIVITY_TYPE[s.session_type] === activity.activity_type
+        SESSION_TYPE_TO_ACTIVITY_TYPE[s.session_type] === activity.activity_type &&
+        completesSession(s, activity)
     )
     .sort((a, b) => b.date.localeCompare(a.date));
   return candidates[0] ?? null;

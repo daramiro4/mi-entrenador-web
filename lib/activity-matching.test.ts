@@ -122,3 +122,31 @@ describe("findEarlierUnresolvedSession", () => {
     expect(findEarlierUnresolvedSession(thursdayRide, [onDate("2026-11-18", "z2", "degraded", "d")])?.id).toBe("d");
   });
 });
+
+describe("test de rampa: solo lo completa una salida con potencia", () => {
+  const ramp = { ...mkSession("quality", "planned", "r"), planned_tss: null, notes: { kind: "ramp_test" as const } };
+
+  it("una salida sin potencia no lo completa", () => {
+    expect(findMatchingActivity(ramp, [mkActivity("cycling", 1)])).toBeNull();
+  });
+
+  it("una salida con potencia sí", () => {
+    const withPower = { ...mkActivity("cycling", 2), avg_power: 150 };
+    expect(findMatchingActivity(ramp, [withPower])?.id).toBe(2);
+  });
+
+  it("una salida con potencia pero muy corta tampoco", () => {
+    const short = { ...mkActivity("cycling", 3), avg_power: 150, duration_minutes: 12 };
+    expect(findMatchingActivity(ramp, [short])).toBeNull();
+  });
+
+  it("una calidad normal sigue emparejándose sin potencia", () => {
+    const normal = mkSession("quality", "planned", "q");
+    expect(findMatchingActivity(normal, [mkActivity("cycling", 4)])?.id).toBe(4);
+  });
+
+  it("la salida tardía sin potencia no cierra un test de rampa de un día anterior", () => {
+    const late = { ...mkActivity("cycling", 5), date: "2026-09-02" };
+    expect(findEarlierUnresolvedSession(late, [ramp])).toBeNull();
+  });
+});

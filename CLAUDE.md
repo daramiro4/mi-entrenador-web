@@ -71,6 +71,15 @@ Ya existe:
 ### Post-Fase-D: emparejamiento de actividades reales (no es ninguna de las 10 decisiones)
 `planned_sessions.actual_activity_id` existía en el esquema desde el principio pero nunca se rellenaba — hecho, ahora sí. Cuando una `activities` sincronizada por `mi-entrenador-garmin` coincide por fecha+tipo con una sesión `planned`/`degraded` (quality/z2↔cycling, strength↔strength), se marca `done` y se enlaza sola, sin pedir confirmación (mismo espíritu que la decisión 4; "Deshacer" es la red de seguridad si el emparejamiento fuera erróneo). Nunca toca sesiones `skipped` ni `planned_tss`. También enlaza (sin cambiar el estado) las sesiones marcadas `done` a mano que aún no tienen actividad, para que reglas como el ajuste por pulso las vean. Lógica pura en `lib/activity-matching.ts: findMatchingActivity`, acción en `app/dashboard/activity-matching-actions.ts: ensureActivityMatchesAction`.
 
+### Post-Fase-D: test de rampa (2026-12-02)
+
+- Se marca en la app (`isRampTest` en `lib/labels.ts`: etiqueta TEST en la semana, título propio en hoy/acciones) y se
+  envía a Garmin como rampa (`ramp_test: true`; el bot construye escalones de 1 min en ERG, ver `_build_ramp_test_workout`).
+- Solo lo completa una salida **con potencia** y ≥ 20 min (`lib/activity-matching.ts`); una sin potencia no lo cierra,
+  así que sigue pendiente y se reprograma.
+- La capa diaria adaptativa **pospone** el test (en vez de degradarlo) si la recomendación es precaución/descanso;
+  solo si no hay huecos libres esa semana se degrada a Z2 con TSS propio (45 min).
+
 ### Post-Fase-D: sesiones de fuerza en el panel del día
 `strength_sessions` existía en el esquema pero no se mostraba en ningún sitio — hecho, solo lectura, en el panel de detalle del día (`components/dashboard/PlannedSessionActions.tsx`). Cuando una sesión `strength` está `done`/`skipped` y tiene `actual_activity_id` enlazado, el panel hace join por `activity_id` contra `strength_sessions` (`lib/strength-sessions.ts: getStrengthSessionsForWeek`, mismo patrón que `getActivitiesForWeek`) y lista cada ejercicio (`series×reps @ peso`). **Recorte deliberado, confirmado con el usuario**: no hay vista de historial de fuerza aparte — solo este panel puntual. No se toca la escritura de `strength_sessions` (sigue viniendo de fuera de esta app) ni `activity_id` se rellena aquí — si nunca se enlazó desde el origen, el panel simplemente no muestra nada.
 

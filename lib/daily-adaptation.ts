@@ -1,5 +1,6 @@
 import type { FatigueRecommendation, PlannedSession, SessionType } from "./types";
 import { getValidPostponeDates } from "./postpone";
+import { isRampTest } from "./labels";
 import { z2TssForMinutes } from "./ride-limits";
 
 // "Menos series/intensidad" (decisión 4) — reducción aplicada al TSS al
@@ -34,6 +35,13 @@ export function computeDailyAdaptation(
 ): DailyAdaptationResult {
   if (recommendation === "normal") {
     return { type: "none" };
+  }
+
+  // El test de rampa es un esfuerzo máximo: con fatiga saldría un FTP bajo. En vez de degradarlo (y perderlo) se
+  // pospone al próximo hueco libre de la semana; si no lo hay, ahí sí se degrada a una Z2 suave.
+  if (isRampTest(todaySession)) {
+    const nextFreeDay = getValidPostponeDates(weekSessions, todaySession, today)[0];
+    if (nextFreeDay) return { type: "postpone", newDate: nextFreeDay };
   }
 
   if (recommendation === "precaucion") {
