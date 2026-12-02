@@ -49,6 +49,16 @@ describe("computeDailyAdaptation", () => {
     });
   });
 
+  it("precaución sobre una calidad sin TSS (test de rampa): la Z2 resultante lleva TSS propio", () => {
+    const tue = week.find((s) => s.id === "tue")!;
+    const ramp = { ...tue, planned_tss: null, notes: { kind: "ramp_test" as const } };
+    expect(computeDailyAdaptation(ramp, week, "precaucion", "2026-09-08")).toEqual({
+      type: "degrade",
+      newSessionType: "z2",
+      newPlannedTss: 37, // 45 min de Z2
+    });
+  });
+
   it("precaución sobre z2: se queda z2, reduce el TSS un 25%", () => {
     const today = week.find((s) => s.id === "wed")!;
     expect(computeDailyAdaptation(today, week, "precaucion", "2026-09-09")).toEqual({

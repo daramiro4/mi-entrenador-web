@@ -1,10 +1,15 @@
 import type { FatigueRecommendation, PlannedSession, SessionType } from "./types";
 import { getValidPostponeDates } from "./postpone";
+import { z2TssForMinutes } from "./ride-limits";
 
 // "Menos series/intensidad" (decisión 4) — reducción aplicada al TSS al
 // degradar una sesión de precaución. Ajustable, sin fórmula cerrada en
 // CLAUDE.md, mismo espíritu que las constantes de lib/plan-generator.ts.
 const DEGRADE_TSS_REDUCTION_PCT = 0.25;
+
+// Una calidad sin TSS (test de rampa) degradada a Z2 necesita un TSS propio, si no el workout no se puede
+// construir ni enviar a Garmin ("La sesión no tiene un TSS planificado").
+const DEGRADED_UNPLANNED_Z2_MINUTES = 45;
 
 export type DailyAdaptationResult =
   | { type: "none" }
@@ -39,7 +44,7 @@ export function computeDailyAdaptation(
         newPlannedTss:
           todaySession.planned_tss != null
             ? Math.round(todaySession.planned_tss * (1 - DEGRADE_TSS_REDUCTION_PCT))
-            : null,
+            : z2TssForMinutes(DEGRADED_UNPLANNED_Z2_MINUTES),
       };
     }
     if (todaySession.session_type === "z2") {
