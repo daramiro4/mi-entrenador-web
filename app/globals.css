@@ -128,3 +128,25 @@ h1, h2, h3, .font-display {
 @media (prefers-reduced-motion: reduce) {
   .arc-anim { animation: none; }
 }
+
+/* Celebración del FTP: confeti (transform/opacity) y número que "salta". Sin animación con prefers-reduced-motion. */
+@keyframes ftp-confetti-fall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0); opacity: 1; }
+  100% { transform: translate3d(var(--drift, 0), 110vh, 0) rotate(var(--spin, 360deg)); opacity: 0.9; }
+}
+.ftp-confetti-piece {
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  animation-name: ftp-confetti-fall;
+  animation-timing-function: cubic-bezier(0.25, 0.6, 0.35, 1);
+  animation-fill-mode: both;
+}
+@keyframes ftp-pop { 0% { transform: scale(0.8); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+.ftp-pop { animation: ftp-pop 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .ftp-confetti { display: none; }
+  .ftp-pop { animation: none; }
+}

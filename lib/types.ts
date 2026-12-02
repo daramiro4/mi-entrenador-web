@@ -23,6 +23,7 @@ export type PlannedSessionStatus =
   | "degraded";
 
 import type { HrAdjustmentRecord } from "./hr-adjustment";
+import type { RampResultRecord } from "./ramp-test";
 
 export interface SeasonNotes {
   /** FTP provisional del usuario (p. ej. la estimación de Garmin) hasta que haya un test de rampa (lib/ftp-base.ts). */
@@ -57,6 +58,8 @@ export interface PlannedSessionNotes {
   hr_adjustment?: HrAdjustmentRecord;
   /** Reseña de IA del entreno hecho (lib/session-review.ts); `activity_id` ata la reseña a la actividad enlazada. */
   review?: { text: string; generated_at: string; activity_id: number };
+  /** Resultado del test de rampa una vez guardado el FTP o descartado (lib/ramp-test.ts); su presencia oculta la tarjeta. */
+  ramp_result?: RampResultRecord;
   /** Día original (YYYY-MM-DD) si la sesión se movió a mano a otra fecha; se muestra en el panel del día. */
   moved_from?: string;
   redistributed_to_session_id?: string;

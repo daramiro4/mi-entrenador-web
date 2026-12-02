@@ -46,6 +46,8 @@ import { WeeklyNarrativeCard } from "@/components/dashboard/WeeklyNarrativeCard"
 import { WeeklyStrip } from "@/components/dashboard/WeeklyStrip";
 import { ChangeGoalButton } from "@/components/dashboard/ChangeGoalButton";
 import { DashboardSyncEffect } from "@/components/dashboard/DashboardSyncEffect";
+import { RampTestResultCard } from "@/components/dashboard/RampTestResultCard";
+import { findPendingRampResult } from "@/lib/ramp-test";
 import { FtpProgressionChart } from "@/components/dashboard/FtpProgressionChart";
 import { FitnessTrendChart } from "@/components/dashboard/FitnessTrendChart";
 import { DailyHealthCard } from "@/components/dashboard/DailyHealthCard";
@@ -109,6 +111,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         await getPlannedSessionsSince(supabase, user.id, latestFtp.date, today)
       )
     : null;
+
+  // Test de rampa hecho con potencia y aún sin resolver (guardar/descartar el FTP). Las últimas 12 semanas bastan.
+  const pendingRamp = findPendingRampResult(plannedSince84, activities84);
 
   const strengthActivityIds = recentActivities
     .filter((a) => a.activity_type === "strength")
@@ -211,6 +216,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </header>
 
       <div className="flex flex-col gap-6">
+        {pendingRamp && (
+          <RampTestResultCard
+            plannedSessionId={pendingRamp.session.id}
+            testDate={pendingRamp.session.date}
+            bestMinuteWatts={pendingRamp.bestMinuteWatts}
+            suggestedFtp={pendingRamp.suggestedFtp}
+            previousFtp={latestFtp?.ftp_watts != null ? Number(latestFtp.ftp_watts) : null}
+          />
+        )}
         {/* 2. Hero: anillo de fatiga + sesión de hoy */}
         <div className="flex flex-wrap gap-6">
           <div className="min-w-[280px] flex-1 basis-[340px]">
