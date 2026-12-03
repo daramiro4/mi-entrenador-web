@@ -33,6 +33,9 @@ export interface SeasonNotes {
   garmin_ftp_date?: string;
   /** Descuento (%) vigente sobre los vatios de Z2 por discrepancia vatios/pulso (lib/hr-adjustment.ts). */
   hr_discount_pct?: number;
+  /** Z2 buenas seguidas y fecha hasta la que no se baja el descuento (histéresis, lib/hr-adjustment.ts). */
+  hr_good_streak?: number;
+  hr_no_decrease_until?: string;
   /** Duración máxima (min) de una salida de rodillo; ajustable en /ajustes (lib/ride-limits.ts). Por defecto 60. */
   max_ride_minutes?: number;
   /** VO2max objetivo (objetivo de temporada, /ajustes). */

@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { getActiveSeason, setSeasonFtpSuggestionDismissed } from "@/lib/seasons";
+import { getActiveSeason, resetSeasonHrAdjustment, setSeasonFtpSuggestionDismissed } from "@/lib/seasons";
 import { getLatestFtp } from "@/lib/metrics";
 import { validateProvisionalFtp } from "@/lib/ftp-base";
 import { classifyFtp } from "@/lib/ramp-test";
@@ -41,6 +41,9 @@ export async function acceptFtpSuggestionAction(rawFtp: string, source: Source):
     notes: METHOD_NOTE[source],
   });
   if (error) return { ok: false, error: `No se pudo guardar el FTP: ${error.message}` };
+
+  const season = await getActiveSeason(supabase, user.id);
+  if (season) await resetSeasonHrAdjustment(supabase, user.id, season);
 
   revalidatePath("/dashboard");
   revalidatePath("/ajustes");

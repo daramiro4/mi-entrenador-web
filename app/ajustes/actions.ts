@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getActiveSeason, setSeasonMaxRideMinutes, setSeasonProvisionalFtp, updateSeasonGoals } from "@/lib/seasons";
+import { getActiveSeason, resetSeasonHrAdjustment, setSeasonMaxRideMinutes, setSeasonProvisionalFtp, updateSeasonGoals } from "@/lib/seasons";
 import { buildGoalsUpdate, type GoalsInput } from "@/lib/goals";
 import { validateMaxRideMinutes } from "@/lib/ride-limits";
 import { todayISODate } from "@/lib/week";
@@ -30,7 +30,14 @@ export async function saveProvisionalFtpAction(raw: string): Promise<SaveFtpResu
   const season = await getActiveSeason(supabase, user.id);
   if (!season) return { ok: false, error: "Aún no tienes una temporada activa." };
 
+  const changed = season.notes?.provisional_ftp_watts !== parsed.value;
   await setSeasonProvisionalFtp(supabase, user.id, season, parsed.value);
+  // Con otro FTP provisional el descuento por pulso (calculado contra el anterior) ya no vale: se reinicia.
+  // Se relee la temporada: setSeasonProvisionalFtp acaba de escribir las notas.
+  if (changed) {
+    const fresh = await getActiveSeason(supabase, user.id);
+    if (fresh) await resetSeasonHrAdjustment(supabase, user.id, fresh);
+  }
   revalidatePath("/ajustes");
   revalidatePath("/dashboard");
   return { ok: true, value: parsed.value };

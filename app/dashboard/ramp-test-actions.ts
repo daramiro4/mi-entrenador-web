@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getLatestFtp } from "@/lib/metrics";
 import { getPlannedSessionById, mergePlannedSessionNotes } from "@/lib/planned-sessions";
+import { getActiveSeason, resetSeasonHrAdjustment } from "@/lib/seasons";
 import { validateProvisionalFtp } from "@/lib/ftp-base";
 import { isRampTest } from "@/lib/labels";
 import { bestMinuteWatts, classifyFtp, type FtpOutcome } from "@/lib/ramp-test";
@@ -69,6 +70,10 @@ export async function saveRampTestFtpAction(plannedSessionId: string, rawFtp: st
       resolved_at: new Date().toISOString(),
     },
   });
+
+  // El descuento por pulso se calculó contra el FTP anterior: con un FTP medido nuevo se empieza de cero.
+  const season = await getActiveSeason(supabase, user.id);
+  if (season) await resetSeasonHrAdjustment(supabase, user.id, season);
 
   revalidatePath("/dashboard");
   revalidatePath("/ajustes");

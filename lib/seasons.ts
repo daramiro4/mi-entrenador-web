@@ -80,6 +80,34 @@ export async function setSeasonHrDiscount(
   if (error) throw new Error(`No se pudo guardar el ajuste por pulso: ${error.message}`);
 }
 
+/** Guarda el descuento por pulso y el estado de su histéresis (racha de Z2 buenas y bloqueo de bajadas). */
+export async function setSeasonHrAdjustmentState(
+  supabase: TypedSupabaseClient,
+  userId: string,
+  season: Season,
+  state: { pct: number; goodStreak: number; noDecreaseUntil: string | null }
+): Promise<void> {
+  const { hr_no_decrease_until: _old, ...rest } = (season.notes ?? {}) as Record<string, unknown>;
+  void _old;
+  const notes = {
+    ...rest,
+    hr_discount_pct: state.pct,
+    hr_good_streak: state.goodStreak,
+    ...(state.noDecreaseUntil ? { hr_no_decrease_until: state.noDecreaseUntil } : {}),
+  } as Json;
+  const { error } = await supabase.from("seasons").update({ notes }).eq("id", season.id).eq("user_id", userId);
+  if (error) throw new Error(`No se pudo guardar el ajuste por pulso: ${error.message}`);
+}
+
+/**
+ * Pone a cero el ajuste por pulso. Se llama cuando cambia la base del FTP (un FTP medido nuevo o un provisional
+ * distinto): el descuento se calculó contra el FTP anterior y mantenerlo penalizaría dos veces.
+ */
+export async function resetSeasonHrAdjustment(supabase: TypedSupabaseClient, userId: string, season: Season): Promise<void> {
+  if (season.notes?.hr_discount_pct == null && season.notes?.hr_good_streak == null && season.notes?.hr_no_decrease_until == null) return;
+  await setSeasonHrAdjustmentState(supabase, userId, season, { pct: 0, goodStreak: 0, noDecreaseUntil: null });
+}
+
 /** Guarda el FTP provisional en `seasons.notes` (mezcla con el resto de notas). */
 export async function setSeasonProvisionalFtp(
   supabase: TypedSupabaseClient,

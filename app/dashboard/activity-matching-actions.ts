@@ -11,7 +11,7 @@ import {
   movePlannedSession,
 } from "@/lib/planned-sessions";
 import { getLatestFtp } from "@/lib/metrics";
-import { setSeasonHrDiscount } from "@/lib/seasons";
+import { setSeasonHrAdjustmentState } from "@/lib/seasons";
 import { assessZ2, hrAdjustedFtp, type HrAdjustmentRecord } from "@/lib/hr-adjustment";
 import { addDays } from "@/lib/week";
 import { resolveBaseFtp } from "@/lib/ftp-base";
@@ -150,10 +150,25 @@ async function assessDoneZ2Sessions(
     sleepMinutes: metricsRes.data?.sleep_duration_minutes ?? null,
     restingHr: metricsRes.data?.resting_hr ?? null,
     restingHrBaseline,
+    date: latest.date,
+    goodStreak: season.notes?.hr_good_streak ?? 0,
+    noDecreaseUntil: season.notes?.hr_no_decrease_until ?? null,
   });
 
   await mergePlannedSessionNotes(supabase, userId, latest, { hr_adjustment: record });
-  if (record.pct_after !== pctBefore) await setSeasonHrDiscount(supabase, userId, season, record.pct_after);
+  const streakAfter = record.good_streak_after ?? 0;
+  const lockAfter = record.no_decrease_until_after ?? null;
+  if (
+    record.pct_after !== pctBefore ||
+    streakAfter !== (season.notes?.hr_good_streak ?? 0) ||
+    lockAfter !== (season.notes?.hr_no_decrease_until ?? null)
+  ) {
+    await setSeasonHrAdjustmentState(supabase, userId, season, {
+      pct: record.pct_after,
+      goodStreak: streakAfter,
+      noDecreaseUntil: lockAfter,
+    });
+  }
   return true;
 }
 
