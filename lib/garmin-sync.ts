@@ -74,3 +74,46 @@ export async function triggerGarminSync(): Promise<SyncGarminResult> {
     };
   }
 }
+
+/** URL del endpoint de series: vive junto al de sincronización (mismo proyecto Vercel de mi-entrenador-garmin). */
+function activityDetailsUrl(): string | null {
+  const explicit = process.env.GARMIN_ACTIVITY_DETAILS_SERVICE_URL;
+  if (explicit) return explicit;
+  const sync = process.env.GARMIN_SYNC_SERVICE_URL;
+  if (!sync) return null;
+  try {
+    return new URL("/api/activity_details", sync).toString();
+  } catch {
+    return null;
+  }
+}
+
+export interface FetchSeriesResult {
+  ok: boolean;
+  /** La serie quedó guardada en Supabase (se lee de ahí). */
+  stored: boolean;
+  error: string | null;
+}
+
+/** Pide al servicio de Garmin que descargue y guarde la serie de vatios/pulso de una actividad antigua. */
+export async function requestActivitySeries(activityId: number): Promise<FetchSeriesResult> {
+  const url = activityDetailsUrl();
+  const secret = process.env.GARMIN_SEND_SECRET;
+  if (!url || !secret) return { ok: false, stored: false, error: "El servicio de Garmin no está configurado." };
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ activity_id: activityId }),
+      signal: AbortSignal.timeout(45_000),
+    });
+    const payload = (await response.json()) as { ok?: boolean; stored?: boolean; error?: string };
+    if (!response.ok || !payload.ok) {
+      return { ok: false, stored: false, error: payload.error ?? `Error del servicio de Garmin (${response.status}).` };
+    }
+    return { ok: true, stored: payload.stored === true, error: null };
+  } catch (e) {
+    console.error("[activity-series] fallo al contactar con el servicio:", e instanceof Error ? e.message : e);
+    return { ok: false, stored: false, error: "No se pudo contactar con Garmin." };
+  }
+}

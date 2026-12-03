@@ -8,6 +8,7 @@ import { addDays, getWeekdayIndex } from "@/lib/week";
 import type { ActivityRow, PlannedSession, SessionType, StrengthSessionRow } from "@/lib/types";
 import { isRampTest } from "@/lib/labels";
 import { PlannedSessionActions } from "./PlannedSessionActions";
+import { ActivityDetailSheet } from "./ActivityDetailSheet";
 
 const DAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const TYPE_SHORT: Record<SessionType, string> = { quality: "CAL", z2: "Z2", strength: "FZA", rest: "—" };
@@ -39,6 +40,9 @@ export function WeeklyStrip({
   emptyMessage?: string;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Entreno hecho abierto en el globo de análisis (gráficas + explicación).
+  const [detailActivityId, setDetailActivityId] = useState<number | null>(null);
+  const detailSession = sessions.find((s) => s.actual_activity_id != null && s.actual_activity_id === detailActivityId) ?? null;
 
   const sessionsByWeekday = new Array<PlannedSession | undefined>(7);
   for (const session of sessions) {
@@ -69,7 +73,14 @@ export function WeeklyStrip({
               disabled={!isSelectable}
               aria-pressed={isSelectable ? isSelected : undefined}
               aria-label={`${day}${session ? `, ${isRampTest(session) ? "test de rampa" : TYPE_SHORT[session.session_type] === "—" ? "descanso" : TYPE_SHORT[session.session_type]}` : ""}${session?.planned_tss != null ? `, ${session.planned_tss} TSS` : ""}, ${stateText}`}
-              onClick={() => setSelectedId((current) => (current === session!.id ? null : session!.id))}
+              onClick={() => {
+                // Un entreno ya hecho abre su análisis; el resto (previsto, saltado…) sigue mostrando las acciones del día.
+                if (session!.status === "done" && session!.actual_activity_id != null) {
+                  setDetailActivityId(session!.actual_activity_id);
+                  return;
+                }
+                setSelectedId((current) => (current === session!.id ? null : session!.id));
+              }}
               className={`flex min-h-[92px] flex-col items-center justify-between rounded-[12px] border px-1 py-2 text-center transition-colors disabled:cursor-default ${
                 isToday ? "border-label" : "border-separator"
               } ${isSelected ? "bg-surface-2" : "bg-transparent"} ${isSelectable ? "cursor-pointer hover:bg-surface-2" : ""} ${
@@ -98,6 +109,18 @@ export function WeeklyStrip({
         })}
       </div>
       {sessions.length === 0 && <p className="mt-3 text-sm text-label-2">{emptyMessage}</p>}
+      <ActivityDetailSheet
+        activityId={detailActivityId}
+        onClose={() => setDetailActivityId(null)}
+        onManage={
+          detailSession
+            ? () => {
+                setSelectedId(detailSession.id);
+                setDetailActivityId(null);
+              }
+            : undefined
+        }
+      />
       {selectedSession && (
         <div className="mt-4">
           <PlannedSessionActions

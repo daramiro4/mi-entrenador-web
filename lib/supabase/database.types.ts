@@ -79,6 +79,51 @@ export type Database = {
           },
         ]
       }
+      activity_details: {
+        Row: {
+          activity_id: number
+          analysis: Json | null
+          sample_count: number | null
+          series: Json | null
+          series_fetched_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          activity_id: number
+          analysis?: Json | null
+          sample_count?: number | null
+          series?: Json | null
+          series_fetched_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          activity_id?: number
+          analysis?: Json | null
+          sample_count?: number | null
+          series?: Json | null
+          series_fetched_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_details_activity_id_fkey"
+            columns: ["activity_id"]
+            isOneToOne: true
+            referencedRelation: "activities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activity_details_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       daily_metrics: {
         Row: {
           body_battery_max: number | null

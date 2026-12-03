@@ -6,6 +6,7 @@ import { loadMoreActivitiesAction } from "@/app/dashboard/activity-feed-actions"
 import { getActivityTypeCircleClass, getActivityTypeLabel } from "@/lib/labels";
 import type { ActivityRow, StrengthSessionRow } from "@/lib/types";
 import { loadBasedTss } from "@/lib/strength/tss";
+import { ActivityDetailSheet } from "./ActivityDetailSheet";
 
 const MONTH_LABELS = [
   "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic",
@@ -62,6 +63,7 @@ export function ActivityFeed({
   );
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [detailId, setDetailId] = useState<number | null>(null);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -100,11 +102,13 @@ export function ActivityFeed({
               <li key={activity.id} className="border-t border-fog/15 first:border-t-0">
                 <button
                   type="button"
-                  disabled={!isStrength || exercises.length === 0}
-                  onClick={() => setExpandedId((current) => (current === activity.id ? null : activity.id))}
-                  className={`w-full flex items-center gap-3 py-3 text-left ${
-                    isStrength && exercises.length > 0 ? "cursor-pointer" : "cursor-default"
-                  }`}
+                  // La fuerza con ejercicios los despliega; el resto abre el globo de análisis del entreno.
+                  onClick={() =>
+                    isStrength && exercises.length > 0
+                      ? setExpandedId((current) => (current === activity.id ? null : activity.id))
+                      : setDetailId(activity.id)
+                  }
+                  className="w-full flex items-center gap-3 py-3 text-left cursor-pointer"
                 >
                   <span
                     className={`h-9 w-9 shrink-0 rounded-full border flex items-center justify-center text-xs font-semibold ${getActivityTypeCircleClass(activity.activity_type)}`}
@@ -149,6 +153,7 @@ export function ActivityFeed({
         </Button>
       )}
       {error && <p className="mt-2 text-xs text-danger">{error}</p>}
+      <ActivityDetailSheet activityId={detailId} onClose={() => setDetailId(null)} />
     </div>
   );
 }
