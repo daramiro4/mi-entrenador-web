@@ -13,7 +13,7 @@ export const FATIGUE_ARC_FILL: Record<FatigueRecommendation, number> = {
 export interface FatigueView {
   word: string;
   subtext: string;
-  /** Token CSS del arco: normal Volt, precaución Ember, descanso Fatiga. */
+  /** Token CSS del estado (texto AA): bien, cuidado, descanso. Nunca el acento: el acento es solo lo interactivo. */
   color: string;
   fill: number;
   zoneIndex: 0 | 1 | 2;
@@ -28,11 +28,11 @@ export const FATIGUE_ZONES: { key: FatigueRecommendation; label: string }[] = [
 export function fatigueView(recommendation: FatigueRecommendation | null): FatigueView | null {
   switch (recommendation) {
     case "normal":
-      return { word: "Recuperado", subtext: "Carga normal", color: "var(--volt)", fill: FATIGUE_ARC_FILL.normal, zoneIndex: 0 };
+      return { word: "Recuperado", subtext: "Carga normal · margen para hoy", color: "var(--success)", fill: FATIGUE_ARC_FILL.normal, zoneIndex: 0 };
     case "precaucion":
-      return { word: "Cuidado, vas cargado", subtext: "Carga elevada", color: "var(--accent)", fill: FATIGUE_ARC_FILL.precaucion, zoneIndex: 1 };
+      return { word: "Cuidado, vas cargado", subtext: "Carga elevada · mejor suave hoy", color: "var(--warning)", fill: FATIGUE_ARC_FILL.precaucion, zoneIndex: 1 };
     case "descanso":
-      return { word: "Necesitas descansar", subtext: "Carga muy alta", color: "var(--danger)", fill: FATIGUE_ARC_FILL.descanso, zoneIndex: 2 };
+      return { word: "Necesitas descansar", subtext: "Carga muy alta · toca recuperar", color: "var(--danger)", fill: FATIGUE_ARC_FILL.descanso, zoneIndex: 2 };
     default:
       return null;
   }

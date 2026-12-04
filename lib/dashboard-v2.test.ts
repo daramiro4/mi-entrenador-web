@@ -18,8 +18,8 @@ import { addDays } from "./week";
 
 describe("fatigueView", () => {
   it("normal = Volt/Recuperado, precaución = Ember, descanso = Fatiga", () => {
-    expect(fatigueView("normal")).toMatchObject({ word: "Recuperado", subtext: "Carga normal", color: "var(--volt)", fill: 0.75, zoneIndex: 0 });
-    expect(fatigueView("precaucion")).toMatchObject({ word: "Cuidado, vas cargado", color: "var(--accent)", fill: 0.45, zoneIndex: 1 });
+    expect(fatigueView("normal")).toMatchObject({ word: "Recuperado", subtext: "Carga normal · margen para hoy", color: "var(--success)", fill: 0.75, zoneIndex: 0 });
+    expect(fatigueView("precaucion")).toMatchObject({ word: "Cuidado, vas cargado", color: "var(--warning)", fill: 0.45, zoneIndex: 1 });
     expect(fatigueView("descanso")).toMatchObject({ word: "Necesitas descansar", color: "var(--danger)", fill: 0.2, zoneIndex: 2 });
     expect(fatigueView(null)).toBeNull();
   });
