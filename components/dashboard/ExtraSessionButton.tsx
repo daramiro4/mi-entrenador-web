@@ -99,7 +99,7 @@ export function ExtraSessionButton() {
       {error && <span className="text-xs text-danger">{error}</span>}
 
       {state.mode === "previewing" && (
-        <div className="data-surface space-y-2 p-4 text-left w-full max-w-xs">
+        <div className="tile space-y-2 text-left w-full max-w-xs">
           <div>
             <p className="text-sm text-paper font-semibold">{state.preview.workout_name}</p>
             <p className="text-xs text-label-2">

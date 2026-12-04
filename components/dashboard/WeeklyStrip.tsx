@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, Minus, Moon } from "lucide-react";
 import { DAY_STATE_LABEL, dayState, type DayState } from "@/lib/dashboard-stats";
 import { addDays, getWeekdayIndex } from "@/lib/week";
 import type { ActivityRow, PlannedSession, SessionType, StrengthSessionRow } from "@/lib/types";
@@ -12,8 +12,9 @@ import { ActivityDetailSheet } from "./ActivityDetailSheet";
 
 const DAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const TYPE_SHORT: Record<SessionType, string> = { quality: "CAL", z2: "Z2", strength: "FZA", rest: "—" };
+const TYPE_NAME: Record<SessionType, string> = { quality: "Calidad", z2: "Z2", strength: "Fuerza", rest: "Descanso" };
 const STATE_TEXT: Partial<Record<DayState, string>> = {
-  done: "Hecha",
+  done: "Hecho",
   today: "Hoy",
   pending: "Prevista",
   rest: "Descanso",
@@ -52,9 +53,9 @@ export function WeeklyStrip({
   const selectedSession = sessions.find((s) => s.id === selectedId) ?? null;
 
   return (
-    <div id="plan" className="data-surface scroll-mt-20">
+    <section id="plan" aria-label="Esta semana" className="data-surface scroll-mt-6 !px-4 sm:!px-6">
       {header}
-      <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+      <div className="flex justify-between gap-1 sm:gap-2">
         {DAYS.map((day, index) => {
           const session = sessionsByWeekday[index];
           const date = addDays(weekStartDate, index);
@@ -65,6 +66,24 @@ export function WeeklyStrip({
           const isSelected = !!session && session.id === selectedId;
           const isMissed = state === "pending" && date < today;
           const stateText = isMissed ? "Sin hacer" : DAY_STATE_LABEL[state];
+          const shortState = isMissed ? "Sin hacer" : STATE_TEXT[state] ?? "";
+          const ramp = !!session && isRampTest(session);
+          const typeName = session ? (ramp ? "Test" : TYPE_NAME[session.session_type]) : "";
+
+          // Círculo de estado: hecho = relleno en acento con check; hoy = borde acento; previsto = borde discontinuo;
+          // saltado/descanso = relleno gris con icono. El estado también va siempre en texto.
+          const dot =
+            state === "done"
+              ? "bg-accent text-on-accent"
+              : state === "skipped" || state === "rest"
+                ? "bg-fill text-label-2"
+                : isToday
+                  ? "border-2 border-accent text-accent"
+                  : state === "degraded"
+                    ? "border-2 border-warning-fill text-warning"
+                    : session
+                      ? "border-2 border-dashed border-label-2/45 text-label-2"
+                      : "";
 
           return (
             <button
@@ -72,7 +91,8 @@ export function WeeklyStrip({
               type="button"
               disabled={!isSelectable}
               aria-pressed={isSelectable ? isSelected : undefined}
-              aria-label={`${day}${session ? `, ${isRampTest(session) ? "test de rampa" : TYPE_SHORT[session.session_type] === "—" ? "descanso" : TYPE_SHORT[session.session_type]}` : ""}${session?.planned_tss != null ? `, ${session.planned_tss} TSS` : ""}, ${stateText}`}
+              aria-current={isToday ? "date" : undefined}
+              aria-label={`${day}${session ? `, ${ramp ? "test de rampa" : TYPE_SHORT[session.session_type] === "—" ? "descanso" : TYPE_NAME[session.session_type]}` : ""}${session?.planned_tss != null ? `, ${session.planned_tss} TSS` : ""}, ${stateText}`}
               onClick={() => {
                 // Un entreno ya hecho abre su análisis; el resto (previsto, saltado…) sigue mostrando las acciones del día.
                 if (session!.status === "done" && session!.actual_activity_id != null) {
@@ -81,29 +101,23 @@ export function WeeklyStrip({
                 }
                 setSelectedId((current) => (current === session!.id ? null : session!.id));
               }}
-              className={`flex min-h-[92px] flex-col items-center justify-between rounded-[12px] border px-1 py-2 text-center transition-colors disabled:cursor-default ${
-                isToday ? "border-label" : "border-separator"
-              } ${isSelected ? "bg-surface-2" : "bg-transparent"} ${isSelectable ? "cursor-pointer hover:bg-surface-2" : ""} ${
-                state === "skipped" ? "opacity-50" : ""
-              }`}
+              className={`flex min-h-[44px] min-w-0 flex-1 flex-col items-center gap-1.5 rounded-[20px] px-0.5 py-2 text-center transition-colors disabled:cursor-default sm:border sm:px-2 sm:py-3.5 ${
+                isToday ? "sm:border-2 sm:border-accent sm:bg-surface" : "sm:border-separator"
+              } ${isSelected ? "bg-fill" : ""} ${isSelectable ? "cursor-pointer hover:bg-fill" : ""}`}
             >
-              <span className="flex items-center gap-1 font-mono text-[11px] uppercase text-label-2">
-                {isToday && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-volt" />}
-                {day}
+              <span className={`text-xs font-semibold sm:text-[13px] ${isToday ? "text-accent sm:text-label" : "text-label"}`}>{day}</span>
+              <span aria-hidden="true" className={`flex h-8 w-8 items-center justify-center rounded-full ${dot}`}>
+                {state === "done" && <Check size={16} strokeWidth={3} />}
+                {state === "rest" && <Moon size={14} strokeWidth={2} />}
+                {state === "skipped" && <Minus size={14} strokeWidth={3} />}
               </span>
-              {session && isRampTest(session) ? (
-                <span className="rounded-full border border-ember px-1.5 font-mono text-[10px] font-semibold text-ember">TEST</span>
+              {ramp ? (
+                <span className="rounded-full border border-accent px-1.5 text-[10px] font-semibold text-accent sm:text-[11px]">TEST</span>
               ) : (
-                <span className="font-mono text-[11px] text-label-2">{session ? TYPE_SHORT[session.session_type] : ""}</span>
+                <span className="truncate text-[11px] text-label-2 sm:text-[13px]">{typeName}</span>
               )}
-              <span className="font-mono text-sm text-label">{session?.planned_tss ?? "—"}</span>
-              <span className="flex min-h-5 items-center justify-center text-[11px] text-label-2">
-                {state === "done" ? (
-                  <Check size={16} strokeWidth={2.5} aria-hidden="true" className="text-accent" />
-                ) : (
-                  <span className="hidden sm:inline">{isMissed ? "Sin hacer" : STATE_TEXT[state] ?? ""}</span>
-                )}
-              </span>
+              <span className="hidden text-[15px] font-semibold text-label sm:block">{session?.planned_tss ?? "—"}</span>
+              <span className="hidden text-xs text-label-2 sm:block">{shortState}</span>
             </button>
           );
         })}
@@ -132,6 +146,6 @@ export function WeeklyStrip({
           />
         </div>
       )}
-    </div>
+    </section>
   );
 }

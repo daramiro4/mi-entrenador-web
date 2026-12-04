@@ -10,6 +10,7 @@ function daysUntil(dateStr: string): number {
   return Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 }
 
+/** Temporada y FTP: FTP actual → objetivo y la señal de progreso del bloque (decisión 8, solo informativa). */
 export function SeasonSummaryCard({
   season,
   currentFtpWatts,
@@ -20,69 +21,59 @@ export function SeasonSummaryCard({
   progress: ProgressSignal | null;
 }) {
   const daysLeft = season.target_date ? daysUntil(season.target_date) : null;
+  const focus = (season.focus_areas ?? []).map((a) => FOCUS_AREA_LABEL[a]).filter(Boolean);
 
   return (
-    <div className="data-surface p-5 space-y-4">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="font-display text-2xl text-paper leading-none">
-            {season.name}
+    <section aria-labelledby="temporada-title" className="data-surface h-full sm:!p-7">
+      <h2 id="temporada-title" className="eyebrow">
+        {season.name} · {describeSeasonGoal(season, GOAL_TYPE_LABEL)}
+      </h2>
+
+      {season.target_ftp != null ? (
+        <div className="mt-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <p className="text-[44px] font-bold leading-none tracking-[-0.03em]">
+            {currentFtpWatts != null ? Math.round(currentFtpWatts) : "—"}
+            <span className="text-xl font-medium text-label-2"> W</span>
           </p>
-          <p className="text-fog text-sm mt-1">{describeSeasonGoal(season, GOAL_TYPE_LABEL)}</p>
+          <p className="text-[17px] text-label-2">→ {Math.round(season.target_ftp)} W objetivo</p>
         </div>
-        {daysLeft !== null && (
-          <div className="text-right shrink-0">
-            <p className="metric text-2xl text-volt leading-none">{daysLeft}</p>
-            <p className="text-xs text-fog mt-1">días restantes</p>
-          </div>
-        )}
-      </div>
-
-      {season.focus_areas && season.focus_areas.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {season.focus_areas.map((area) => (
-            <span
-              key={area}
-              className="text-xs px-2.5 py-1 rounded-full border border-fog/30 text-fog"
-            >
-              {FOCUS_AREA_LABEL[area]}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {season.target_ftp != null && (
-        <div className="flex items-center gap-6 pt-3 border-t border-fog/15">
-          <div>
-            <p className="text-xs text-fog">FTP actual</p>
-            <p className="metric text-xl text-paper">
-              {currentFtpWatts != null ? `${Math.round(currentFtpWatts)} W` : "—"}
-            </p>
-          </div>
-          <span className="text-fog">→</span>
-          <div>
-            <p className="text-xs text-fog">FTP objetivo</p>
-            <p className="metric text-xl text-ember">{Math.round(season.target_ftp)} W</p>
-          </div>
-        </div>
+      ) : (
+        currentFtpWatts != null && (
+          <p className="mt-2.5 text-[44px] font-bold leading-none tracking-[-0.03em]">
+            {Math.round(currentFtpWatts)}
+            <span className="text-xl font-medium text-label-2"> W</span>
+          </p>
+        )
       )}
 
       {progress?.pct != null && (
-        <div className="pt-3 border-t border-fog/15">
-          <div className="flex items-baseline justify-between">
-            <p className="text-xs text-fog">Progreso del bloque</p>
-            <p className="metric text-sm text-paper">
+        <div className="mt-[18px]">
+          <div className="flex items-baseline justify-between text-sm text-label-2">
+            <span>Progreso del bloque</span>
+            <span className="text-label">
               {Math.round(progress.completedTss)} / {Math.round(progress.targetTss)} TSS
-            </p>
+            </span>
           </div>
-          <div className="h-1.5 rounded-full bg-fog/15 mt-2 overflow-hidden">
-            <div
-              className="h-full bg-volt rounded-full"
-              style={{ width: `${Math.min(100, Math.round(progress.pct * 100))}%` }}
-            />
+          <div
+            role="progressbar"
+            aria-label="TSS del bloque cumplido"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.min(100, Math.round(progress.pct * 100))}
+            className="mt-2 h-2 overflow-hidden rounded-full bg-fill"
+          >
+            <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, Math.round(progress.pct * 100))}%` }} />
           </div>
         </div>
       )}
-    </div>
+
+      {(daysLeft !== null || focus.length > 0) && (
+        <p className="mt-4 text-sm text-label-2">
+          {daysLeft !== null && <>{daysLeft} días restantes</>}
+          {daysLeft !== null && focus.length > 0 && " · "}
+          {focus.length > 0 && <>Foco: {focus.join(", ")}</>}
+        </p>
+      )}
+    </section>
   );
 }

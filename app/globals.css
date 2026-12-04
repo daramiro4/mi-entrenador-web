@@ -71,7 +71,8 @@ h1, h2, h3, .font-display {
   text-transform: none;
 }
 h1 { letter-spacing: -0.025em; }
-.title-xl { font-size: 40px; line-height: 1.05; font-weight: 700; letter-spacing: -0.03em; }
+.title-xl { font-size: 34px; line-height: 1.08; font-weight: 700; letter-spacing: -0.03em; }
+@media (min-width: 640px) { .title-xl { font-size: 40px; line-height: 1.05; } }
 .title-lg { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -0.025em; }
 .eyebrow { font-size: 13px; font-weight: 600; color: var(--label-2); letter-spacing: -0.005em; }
 

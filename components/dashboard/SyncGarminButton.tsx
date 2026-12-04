@@ -9,8 +9,11 @@ import type { FatigueRecommendation } from "@/lib/types";
 
 type Mode = "idle" | "done" | "error";
 
-/** `compact`: versión pequeña para la cabecera (junto a la fecha): icono que gira mientras sincroniza y el resultado en línea. */
-export function SyncGarminButton({ compact = false }: { compact?: boolean }) {
+/**
+ * `icon`: solo icono de 44 px (cabecera móvil), el resultado debajo en una línea.
+ * `compact`: píldora secundaria con texto (cabecera de escritorio).
+ */
+export function SyncGarminButton({ compact = false, icon = false }: { compact?: boolean; icon?: boolean }) {
   const [isPending, startTransition] = useTransition();
   const [mode, setMode] = useState<Mode>("idle");
   const [summary, setSummary] = useState<string | null>(null);
@@ -38,19 +41,41 @@ export function SyncGarminButton({ compact = false }: { compact?: boolean }) {
     });
   };
 
+  if (icon) {
+    return (
+      <div className="relative">
+        <button
+          type="button"
+          onClick={handleClick}
+          disabled={isPending}
+          aria-label={isPending ? "Actualizando desde Garmin" : "Actualizar desde Garmin"}
+          className="-mr-2 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-accent hover:bg-fill disabled:opacity-60"
+        >
+          <RefreshCw size={22} strokeWidth={2} aria-hidden="true" className={isPending ? "animate-spin" : ""} />
+        </button>
+        {mode === "done" && summary && (
+          <span className="absolute right-0 top-full whitespace-nowrap text-xs text-label-2" role="status">Sincronizado · {summary}</span>
+        )}
+        {mode === "error" && error && (
+          <span className="absolute right-0 top-full w-64 text-right text-xs text-danger" role="alert">{error}</span>
+        )}
+      </div>
+    );
+  }
+
   if (compact) {
     return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex flex-col items-end gap-1">
         <Button
           type="button"
           variant="volt"
           onClick={handleClick}
           disabled={isPending}
           aria-label="Actualizar desde Garmin"
-          className="!min-h-11 !px-4 gap-2 !font-medium normal-case"
+          className="!min-h-11 !px-[18px] gap-2 !text-[15px] !font-medium"
         >
-          <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" className={isPending ? "animate-spin" : ""} />
-          {isPending ? "Actualizando…" : "Actualizar"}
+          <RefreshCw size={18} strokeWidth={2} aria-hidden="true" className={isPending ? "animate-spin" : ""} />
+          {isPending ? "Actualizando…" : "Actualizar desde Garmin"}
         </Button>
         {mode === "done" && summary && (
           <span className="text-xs text-label-2" role="status">Sincronizado · {summary}</span>

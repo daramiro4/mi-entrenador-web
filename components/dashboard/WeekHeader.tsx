@@ -1,9 +1,6 @@
-import { Flame } from "lucide-react";
-import { Chip } from "@/components/ui/Chip";
-import { ProgressBar } from "@/components/ui/ProgressBar";
 import { weekHeadline } from "@/lib/dashboard-stats";
 
-/** Cabecera de "Esta semana": titular, racha, TSS hecho / planificado, barra Ember y avance del bloque. */
+/** Cabecera de "Esta semana": TSS cumplido / objetivo, racha, barra en acento y avisos del objetivo. */
 export function WeekHeader({
   completedTss,
   targetTss,
@@ -21,40 +18,37 @@ export function WeekHeader({
   streak: number;
   redistribution: string | null;
 }) {
+  const pct = targetTss > 0 ? Math.min(100, Math.max(0, (completedTss / targetTss) * 100)) : 0;
   return (
-    <div className="mb-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-2xl">Esta semana</h2>
-          <p className="text-sm text-label-2">{weekHeadline(completedTss, targetTss)}</p>
-        </div>
-        {streak > 0 && (
-          <Chip tone="success">
-            <Flame size={14} strokeWidth={1.75} aria-hidden="true" className="mr-1" />
-            Racha: {streak} {streak === 1 ? "semana" : "semanas"}
-          </Chip>
-        )}
-      </div>
-      <div className="mt-3">
-        <div className="mb-1.5 flex items-baseline justify-between text-sm">
-          <span className="text-label-2">TSS hecho / planificado</span>
-          <span className="font-mono font-medium">
-            {completedTss} / {targetIsEstimate ? "≈" : ""}{targetTss}
-          </span>
-        </div>
-        <ProgressBar value={completedTss} max={targetTss} label="TSS completado de la semana" />
-      </div>
-      {blockPct != null && (
-        <p className="mt-2 text-sm text-label-2">
-          Bloque: <span className="font-mono text-label">{Math.round(blockPct * 100)} %</span> del TSS cumplido
+    <div className="mb-4 sm:mb-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-1 sm:px-0">
+        <h2 className="text-[17px] sm:text-[22px]">Esta semana</h2>
+        <p className="text-sm text-label-2 sm:text-[15px]">
+          <span className="font-bold text-label sm:text-[22px]">{completedTss}</span> / {targetIsEstimate ? "≈" : ""}
+          {targetTss} TSS
+          {streak > 0 && <span className="hidden sm:inline"> · racha de {streak} {streak === 1 ? "semana" : "semanas"}</span>}
         </p>
-      )}
+      </div>
+      <div
+        role="progressbar"
+        aria-label="TSS completado de la semana"
+        aria-valuemin={0}
+        aria-valuemax={targetTss}
+        aria-valuenow={Math.round(completedTss)}
+        className="mx-1 mb-3.5 mt-2.5 h-1.5 overflow-hidden rounded-full bg-fill sm:mx-0 sm:mb-[18px] sm:mt-3.5 sm:h-2"
+      >
+        <div className="anim-bar h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+      </div>
+      <p className="-mt-1.5 mb-3 hidden text-sm text-label-2 sm:block">
+        {weekHeadline(completedTss, targetTss)}
+        {blockPct != null && <> · Bloque: {Math.round(blockPct * 100)} % del TSS cumplido</>}
+      </p>
       {targetIsEstimate && (
-        <p className="mt-1.5 text-xs text-label-2">
+        <p className="mb-3 px-1 text-xs text-label-2 sm:px-0">
           Objetivo estimado: incluye sesiones sin TSS planificado (fuerza, reaclimatación). El test de rampa no cuenta.
         </p>
       )}
-      {redistribution && <p className="mt-2 text-xs text-label-2">{redistribution}</p>}
+      {redistribution && <p className="mb-3 px-1 text-xs text-label-2 sm:px-0">{redistribution}</p>}
     </div>
   );
 }

@@ -1,4 +1,8 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { LinkButton } from "@/components/ui/Button";
 import { ExtraSessionButton } from "@/components/dashboard/ExtraSessionButton";
@@ -15,6 +19,12 @@ const SESSION_TITLE = {
   rest: "Día de descanso",
 } as const;
 
+const SEGMENT_SHORT: Record<string, string> = {
+  Calentamiento: "Calentar",
+  "Bloque principal": "Principal",
+  "Vuelta a la calma": "Calma",
+};
+
 export interface PowerInfo {
   pctLow: number;
   pctHigh: number;
@@ -22,15 +32,11 @@ export interface PowerInfo {
   wattsHigh: number | null;
 }
 
-function Pill({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="inline-flex items-center rounded-full border border-separator px-3 py-1 font-mono text-xs text-label">
-      {children}
-    </span>
-  );
-}
-
-/** Hero b): sesión de hoy con estructura, adaptación y acciones. Un solo botón primario (Ember). */
+/**
+ * Sesión de hoy: título grande, una línea de cifras (TSS · %FTP · vatios · minutos), barra de bloques y línea de
+ * estado. UN primario ("Enviar a Garmin", con su vista previa y confirmación) y un secundario "Más" que despliega
+ * el resto de acciones (hecho/saltar/mover/deshacer, test de rampa, bici extra, plantillas).
+ */
 export function TodaySessionCard({
   todaySession,
   weekSessions,
@@ -48,66 +54,92 @@ export function TodaySessionCard({
   adaptation: string | null;
   power: PowerInfo | null;
 }) {
+  const [moreOpen, setMoreOpen] = useState(false);
   const notes = todaySession?.notes as { duration_minutes?: number } | null;
   const type = todaySession?.session_type ?? null;
   const open = todaySession != null && (todaySession.status === "planned" || todaySession.status === "degraded");
   const structure = type ? SESSION_STRUCTURE[type] : [];
+  const resolved = todaySession != null && !open && type !== "rest";
+
+  const facts: string[] = [];
+  if (todaySession?.planned_tss != null) facts.push(`${todaySession.planned_tss} TSS`);
+  if (power) facts.push(`${power.pctLow}–${power.pctHigh} % del FTP`);
+  if (power?.wattsLow != null) facts.push(`${power.wattsLow}–${power.wattsHigh} W`);
+  if (notes?.duration_minutes != null) facts.push(`${notes.duration_minutes} min`);
+
+  // Punto de la línea de estado: el color acompaña al texto, nunca lo sustituye.
+  const statusDot =
+    todaySession?.status === "degraded" ? "bg-warning-fill" : todaySession?.status === "skipped" ? "bg-label-2" : "bg-success-fill";
+  const statusText = resolved ? PLANNED_SESSION_STATUS_LABEL[todaySession!.status] : adaptation;
 
   return (
-    <GlassCard aria-labelledby="hoy-title" className="flex flex-col">
-      <h2 id="hoy-title" className="text-xl">Sesión de hoy</h2>
+    <GlassCard aria-labelledby="hoy-title" className="flex h-full flex-col gap-4 sm:!p-7">
+      <h2 id="hoy-title" className="eyebrow">Sesión de hoy</h2>
       {todaySession ? (
         <>
-          <p className="mt-3 font-display text-[40px] font-extrabold leading-none sm:text-5xl">{isRampTest(todaySession) ? RAMP_TEST_LABEL : SESSION_TITLE[todaySession.session_type]}</p>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Pill>{PLANNED_SESSION_STATUS_LABEL[todaySession.status]}</Pill>
-            {notes?.duration_minutes != null && <Pill>{notes.duration_minutes} min</Pill>}
-            {todaySession.planned_tss != null && <Pill>{todaySession.planned_tss} TSS</Pill>}
-            {power && <Pill>{power.pctLow}–{power.pctHigh} % FTP</Pill>}
-            {power?.wattsLow != null && <Pill>{power.wattsLow}–{power.wattsHigh} W</Pill>}
-          </div>
+          <p className="title-xl -mt-1">{isRampTest(todaySession) ? RAMP_TEST_LABEL : SESSION_TITLE[todaySession.session_type]}</p>
+          {facts.length > 0 && <p className="text-[17px] text-label-2">{facts.join(" · ")}</p>}
           {structure.length > 0 && (
-            <div className="mt-5">
-              <div className="flex h-2.5 w-full gap-1" role="img" aria-label={`Estructura orientativa: ${structure.map((s) => `${s.label} ${s.pct} %`).join(", ")}`}>
+            <div>
+              <div
+                className="flex h-3 w-full gap-1"
+                role="img"
+                aria-label={`Estructura orientativa: ${structure.map((s) => `${s.label} ${s.pct} %`).join(", ")}`}
+              >
                 {structure.map((s) => (
                   <div
                     key={s.label}
-                    className={`h-full rounded-full ${s.label === "Bloque principal" ? "bg-volt" : "bg-fill"}`}
-                    style={{ width: `${s.pct}%` }}
+                    className="h-full rounded-md"
+                    style={{
+                      width: `${s.pct}%`,
+                      background: s.label === "Bloque principal" ? "var(--accent)" : "color-mix(in srgb, var(--accent) 32%, transparent)",
+                    }}
                   />
                 ))}
               </div>
-              <div className="mt-1.5 flex w-full gap-1 text-[11px] text-label-2" aria-hidden="true">
+              {/* Etiquetas repartidas a los extremos y al centro: los tramos cortos (10 %) no caben bajo su barra en móvil. */}
+              <div className="mt-1.5 flex w-full justify-between gap-2 text-xs text-label-2" aria-hidden="true">
                 {structure.map((s) => (
-                  <span key={s.label} style={{ width: `${s.pct}%` }} className="truncate">
-                    {s.label === "Bloque principal" ? "Principal" : s.label === "Calentamiento" ? "Calent." : "Calma"}
+                  <span key={s.label} className="whitespace-nowrap">
+                    {SEGMENT_SHORT[s.label] ?? s.label}
                   </span>
                 ))}
               </div>
             </div>
           )}
-          {adaptation && (
-            <p className="mt-4 flex items-start gap-2 text-sm text-label-2">
-              <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-volt" />
-              {adaptation}
+          {statusText && (
+            <p className="flex items-center gap-2 text-sm text-label-2">
+              <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${statusDot}`} />
+              {statusText}
             </p>
           )}
         </>
       ) : (
-        <p className="mt-3 text-lg text-label-2">Sin sesión programada para hoy.</p>
+        <p className="text-[17px] text-label-2">Sin sesión programada para hoy.</p>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center gap-2">
-        {type === "strength" ? (
+      <div className="mt-1 flex flex-wrap items-center gap-3">
+        {type === "strength" && open ? (
           <LinkButton href="/fuerza">Ir a Fuerza</LinkButton>
         ) : open && (type === "z2" || type === "quality") ? (
           <SendToGarminButton plannedSessionId={todaySession!.id} variant="primary" />
         ) : !todaySession || type === "rest" ? (
           <LinkButton href="/fuerza">Entrenar fuerza</LinkButton>
         ) : null}
+        <button
+          type="button"
+          onClick={() => setMoreOpen((o) => !o)}
+          aria-expanded={moreOpen}
+          aria-controls="hoy-mas"
+          className="inline-flex min-h-12 cursor-pointer items-center gap-1.5 rounded-full bg-fill px-[22px] text-[17px] font-medium text-accent"
+        >
+          Más
+          <ChevronDown size={16} strokeWidth={2.2} aria-hidden="true" className={`transition-transform ${moreOpen ? "rotate-180" : ""}`} />
+        </button>
       </div>
-      {todaySession && type !== "rest" && (
-        <div className="mt-3">
+
+      <div id="hoy-mas" hidden={!moreOpen} className="border-t border-separator pt-4">
+        {todaySession && type !== "rest" && (
           <PlannedSessionActions
             session={todaySession}
             weekSessions={weekSessions}
@@ -117,13 +149,13 @@ export function TodaySessionCard({
             embedded
             showSend={false}
           />
+        )}
+        <div className={`flex flex-wrap items-center gap-2 ${todaySession && type !== "rest" ? "mt-4" : ""}`}>
+          <ExtraSessionButton />
+          <Link href="/workouts" className="inline-flex min-h-11 items-center px-3 text-[15px] font-medium text-accent">
+            Plantillas de entreno
+          </Link>
         </div>
-      )}
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-separator pt-4">
-        <ExtraSessionButton />
-        <Link href="/workouts" className="inline-flex min-h-11 items-center px-3 text-sm text-accent">
-          Plantillas de entreno
-        </Link>
       </div>
     </GlassCard>
   );

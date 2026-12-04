@@ -98,7 +98,7 @@ export function SendToGarminButton({
       {mode === "previewing" && preview && mounted &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 p-3 sm:items-center"
+            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40 p-3 sm:items-center"
             onClick={() => !isPending && handleCancel()}
             role="presentation"
           >
@@ -107,7 +107,7 @@ export function SendToGarminButton({
               aria-modal="true"
               aria-label="Vista previa del entreno para Garmin"
               onClick={(e) => e.stopPropagation()}
-              className="data-surface max-h-[88dvh] w-full max-w-md space-y-4 overflow-y-auto p-4 text-left"
+              className="max-h-[88dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-[28px] bg-surface p-5 text-left shadow-[0_12px_40px_rgba(0,0,0,0.18)]"
             >
               <PreviewBody preview={preview} context={context} />
               {error && <p className="text-sm text-danger">{error}</p>}
