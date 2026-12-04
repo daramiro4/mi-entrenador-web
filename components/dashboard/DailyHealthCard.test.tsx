@@ -30,10 +30,17 @@ describe("KPIs de salud", () => {
     expect(html).not.toContain("<svg"); // pocos puntos: sin tendencia
   });
 
-  it("muestra los cuatro KPIs: Sueño, VFC, FC reposo y Body Battery", () => {
+  it("muestra Sueño, FC reposo y Body Battery; la VFC sin datos no tiene tarjeta", () => {
     const html = renderToStaticMarkup(<DailyHealthCard history={history} today="2026-11-02" />);
-    for (const label of ["Sueño", "VFC", "FC reposo", "Body Battery"]) expect(html).toContain(label);
+    for (const label of ["Sueño", "FC reposo", "Body Battery"]) expect(html).toContain(label);
+    expect(html).not.toContain(">VFC<");
     expect(html).not.toContain("Estrés");
+  });
+
+  it("con VFC sincronizada, también tiene su tarjeta", () => {
+    const html = renderToStaticMarkup(<DailyHealthCard history={[row("2026-11-02", { hrv_ms: 54 })]} today="2026-11-02" />);
+    expect(html).toContain(">VFC<");
+    expect(html).toContain("54");
   });
 
   it("con datos de hoy no avisa ni pone antigüedad", () => {
@@ -63,7 +70,7 @@ describe("KPIs de salud", () => {
   });
 });
 
-describe("Tu estado (anillo de fatiga)", () => {
+describe("Tu estado (medidor de fatiga)", () => {
   const fatigue = (recommendation: string, over: Partial<FatigueIndexRow> = {}): FatigueIndexRow => ({
     id: 1, user_id: "u", date: "2026-11-02", acute_load: 74.39, chronic_load: 59.06, acwr_ratio: 1.26,
     recommendation, notes: null, created_at: "", ...over,
@@ -73,9 +80,10 @@ describe("Tu estado (anillo de fatiga)", () => {
     const html = renderToStaticMarkup(<StatusCard fatigueIndex={fatigue("normal")} />);
     expect(html).toContain("Recuperado");
     expect(html).toContain("Carga normal");
-    expect(html).toContain("Cuidado"); // leyenda de zonas
-    expect(html).toContain("<details"); // el detalle numérico va plegado
-    expect(html).toContain("ACWR");
+    expect(html).toContain("Cuidado"); // leyenda de tramos
+    // El ratio solo está en el detalle plegado (oculto hasta tocar el medidor).
+    expect(html).toMatch(/<div id="estado-detalle" hidden="">[\s\S]*Ratio ACWR[\s\S]*1,26/);
+    expect(html).not.toMatch(/aria-label="[^"]*1[.,]26/);
   });
 
   it("precaución y descanso usan su palabra", () => {
@@ -86,6 +94,6 @@ describe("Tu estado (anillo de fatiga)", () => {
   it("sin datos: estado vacío y sin detalle", () => {
     const html = renderToStaticMarkup(<StatusCard fatigueIndex={null} />);
     expect(html).toContain("Sin datos aún");
-    expect(html).not.toContain("<details");
+    expect(html).not.toContain("ACWR");
   });
 });
