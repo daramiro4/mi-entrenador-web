@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canRevertRampTest, canScheduleRampTest, rampTestConversionPatch, rampTestRevertPatch } from "./ramp-schedule";
+import { canRevertRampTest, canScheduleRampTest, pickRampTestDay, rampTestConversionPatch, rampTestRevertPatch } from "./ramp-schedule";
 import type { PlannedSession } from "./types";
 
 function s(id: string, date: string, overrides: Partial<PlannedSession> = {}): PlannedSession {
@@ -61,5 +61,37 @@ describe("conversión y deshacer", () => {
     const rest = s("sun", "2026-12-06", { session_type: "rest", planned_tss: null });
     const converted = { ...rest, ...rampTestConversionPatch(rest) } as PlannedSession;
     expect(rampTestRevertPatch(converted)).toMatchObject({ session_type: "rest", planned_tss: null, notes: null });
+  });
+});
+
+describe("pickRampTestDay", () => {
+  const mon = "2027-01-11";
+  const plan = [
+    s("l", "2027-01-11", { session_type: "z2" }),
+    s("m", "2027-01-12", { session_type: "strength", planned_tss: null }),
+    s("x", "2027-01-13", { session_type: "quality", planned_tss: 60 }),
+    s("j", "2027-01-14", { session_type: "z2" }),
+    s("v", "2027-01-15", { session_type: "quality", planned_tss: 60 }),
+    s("d", "2027-01-17", { session_type: "rest", planned_tss: null }),
+  ];
+  it("prefiere una calidad que no vaya tras la fuerza", () => {
+    expect(pickRampTestDay(plan, mon)).toMatchObject({ kind: "suggest", session: { id: "v" } });
+  });
+  it("si la fuerza se saltó, la calidad del día siguiente vale", () => {
+    const skipped = plan.map((x) => (x.id === "m" ? { ...x, status: "skipped" as const } : x));
+    expect(pickRampTestDay(skipped, mon)).toMatchObject({ session: { id: "x" } });
+  });
+  it("sin calidad libre, la Z2 más próxima; sin nada, un descanso", () => {
+    const after = "2027-01-16";
+    expect(pickRampTestDay(plan, "2027-01-14")).toMatchObject({ session: { id: "v" } });
+    expect(pickRampTestDay(plan.filter((x) => x.session_type !== "quality"), mon)).toMatchObject({ session: { id: "l" } });
+    expect(pickRampTestDay(plan, after)).toMatchObject({ session: { id: "d" } });
+  });
+  it("si ya hay un test pendiente, lo devuelve", () => {
+    const withRamp = plan.map((x) => (x.id === "j" ? { ...x, session_type: "quality" as const, notes: { kind: "ramp_test" as const } } : x));
+    expect(pickRampTestDay(withRamp, mon)).toMatchObject({ kind: "scheduled", session: { id: "j" } });
+  });
+  it("sin huecos, nada", () => {
+    expect(pickRampTestDay(plan.map((x) => ({ ...x, status: "done" as const })), mon)).toEqual({ kind: "none" });
   });
 });

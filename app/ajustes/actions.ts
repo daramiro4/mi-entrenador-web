@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { withExpectedZ2Tss, z2TargetContext } from "@/lib/z2-target";
-import { getActiveSeason, resetSeasonHrAdjustment, setSeasonMaxRideMinutes, setSeasonProvisionalFtp, updateSeasonGoals } from "@/lib/seasons";
+import { getActiveSeason, resetSeasonHrAdjustment, setSeasonHoursPerWeek, setSeasonMaxRideMinutes, setSeasonProvisionalFtp, updateSeasonGoals } from "@/lib/seasons";
 import { buildGoalsUpdate, type GoalsInput } from "@/lib/goals";
 import { validateMaxRideMinutes } from "@/lib/ride-limits";
+import { validateHoursPerWeek } from "@/lib/weekly-hours";
 import { todayISODate } from "@/lib/week";
 import { getPlannedSessionsForWeek } from "@/lib/planned-sessions";
 import { getActivitiesForWeek } from "@/lib/activities";
@@ -63,6 +64,27 @@ export async function saveMaxRideMinutesAction(raw: string): Promise<SaveMaxRide
   await setSeasonMaxRideMinutes(supabase, user.id, season, parsed.value);
   revalidatePath("/ajustes");
   revalidatePath("/dashboard");
+  return { ok: true, value: parsed.value };
+}
+
+export type SaveHoursResult = { ok: true; value: number } | { ok: false; error: string };
+
+/** Horas de bici por semana. El plan reparte horas · 55 TSS; se aplica desde la próxima semana que se genere. */
+export async function saveHoursPerWeekAction(raw: string): Promise<SaveHoursResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const parsed = validateHoursPerWeek(raw);
+  if (!parsed.ok) return parsed;
+
+  const season = await getActiveSeason(supabase, user.id);
+  if (!season) return { ok: false, error: "Aún no tienes una temporada activa." };
+
+  await setSeasonHoursPerWeek(supabase, user.id, season, parsed.value);
+  revalidatePath("/ajustes");
   return { ok: true, value: parsed.value };
 }
 

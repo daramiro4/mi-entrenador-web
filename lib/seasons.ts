@@ -144,6 +144,17 @@ export async function setSeasonMaxRideMinutes(
   if (error) throw new Error(`No se pudo guardar la duración máxima: ${error.message}`);
 }
 
+/** Horas de bici por semana. Solo afecta a las semanas que se generen a partir de ahora, no a la ya generada. */
+export async function setSeasonHoursPerWeek(
+  supabase: TypedSupabaseClient,
+  userId: string,
+  season: Season,
+  hours: number
+): Promise<void> {
+  const { error } = await supabase.from("seasons").update({ hours_per_week: hours }).eq("id", season.id).eq("user_id", userId);
+  if (error) throw new Error(`No se pudieron guardar las horas: ${error.message}`);
+}
+
 /** Guarda los objetivos de la temporada activa (lib/goals.ts). No toca `ftp_history` ni el plan ya generado. */
 export async function updateSeasonGoals(
   supabase: TypedSupabaseClient,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bestTwentyMinute, proposeFtpUpdate, type FtpSuggestionInput } from "./ftp-suggestion";
 
 const today = "2026-02-01";
-const measured = { ftp_watts: 200, date: "2025-12-04" }; // 59 días
+const measured = { ftp_watts: 200, date: "2026-01-02" }; // 30 días
 const ride = (date: string, best20: number | null, extra: object = {}) =>
   ({ date, activity_type: "cycling", avg_power: 150, raw_data: best20 == null ? {} : { maxAvgPower_1200: best20 }, ...extra }) as FtpSuggestionInput["activities"][number];
 
@@ -52,11 +52,11 @@ describe("proposeFtpUpdate", () => {
     const old = { ftp_watts: 215, date: "2025-12-20" };
     expect(proposeFtpUpdate(input({ garminFtp: 215, dismissed: old }))).toMatchObject({ ftp: 215 });
   });
-  it("tras 10 semanas sin medir y sin propuesta recomienda repetir el test", () => {
-    const stale = { ftp_watts: 200, date: "2025-11-01" }; // 92 días
-    expect(proposeFtpUpdate(input({ measured: stale }))).toEqual({ kind: "retest", daysSinceMeasured: 92 });
+  it("tras 6 semanas sin medir y sin propuesta recomienda repetir el test", () => {
+    const stale = { ftp_watts: 200, date: "2025-12-21" }; // 42 días
+    expect(proposeFtpUpdate(input({ measured: stale }))).toEqual({ kind: "retest", daysSinceMeasured: 42 });
   });
-  it("entre 3 y 10 semanas sin propuesta no dice nada", () => {
+  it("entre 3 y 6 semanas sin propuesta no dice nada", () => {
     expect(proposeFtpUpdate(input())).toBeNull();
   });
 });

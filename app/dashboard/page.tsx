@@ -34,6 +34,7 @@ import { RampTestResultCard } from "@/components/dashboard/RampTestResultCard";
 import { findPendingRampResult } from "@/lib/ramp-test";
 import { FtpSuggestionCard } from "@/components/dashboard/FtpSuggestionCard";
 import { proposeFtpUpdate } from "@/lib/ftp-suggestion";
+import { pickRampTestDay } from "@/lib/ramp-schedule";
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ demo?: string }> }) {
   // Modo demo: ?demo=1, solo fuera de producción. Rellena con datos de ejemplo lo que no tiene datos reales.
@@ -184,7 +185,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             previousFtp={latestFtp?.ftp_watts != null ? Number(latestFtp.ftp_watts) : null}
           />
         )}
-        {ftpProposal && latestFtp && <FtpSuggestionCard proposal={ftpProposal} measuredFtp={Number(latestFtp.ftp_watts)} />}
+        {ftpProposal && latestFtp && (
+          <FtpSuggestionCard
+            proposal={ftpProposal}
+            measuredFtp={Number(latestFtp.ftp_watts)}
+            rampSlot={ftpProposal.kind === "retest" ? pickRampTestDay(weeklySessions, today) : undefined}
+            today={today}
+          />
+        )}
 
         {/* 1. Estado + sesión de hoy */}
         <div className="flex flex-wrap gap-3 sm:gap-4">

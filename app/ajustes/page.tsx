@@ -5,6 +5,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { PasswordForm } from "@/components/settings/PasswordForm";
 import { ProvisionalFtpForm } from "@/components/settings/ProvisionalFtpForm";
 import { MaxRideForm } from "@/components/settings/MaxRideForm";
+import { HoursPerWeekForm } from "@/components/settings/HoursPerWeekForm";
 import { GoalsForm } from "@/components/settings/GoalsForm";
 import { ThemeSelector } from "@/components/settings/ThemeSelector";
 import { RegenerateNarrativesButton } from "@/components/settings/RegenerateNarrativesButton";
@@ -70,6 +71,15 @@ export default async function AjustesPage() {
                 eventName: season.notes?.event_type ?? "",
               }}
             />
+          </GlassCard>
+        )}
+        {season && (
+          <GlassCard>
+            <h2 className="mb-1 text-lg font-semibold">Volumen semanal</h2>
+            <p className="mb-4 text-sm text-label-2">
+              Cuánto tiempo puedes dedicar a la bici. El plan reparte el TSS de la semana a partir de aquí.
+            </p>
+            <HoursPerWeekForm initialHours={season.hours_per_week} />
           </GlassCard>
         )}
         {season && (

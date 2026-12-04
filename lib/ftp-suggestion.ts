@@ -12,8 +12,11 @@ export const MIN_GAIN_PCT = 0.03;
 export const MIN_DAYS_SINCE_MEASURED = 21;
 /** Tras descartar una propuesta, no vuelve a salir durante estos días salvo que el candidato suba claramente. */
 export const DISMISS_DAYS = 21;
-/** A partir de estos días sin medir (y sin propuesta), se recomienda repetir el test de rampa. */
-export const RETEST_AFTER_DAYS = 70;
+/**
+ * A partir de estos días sin medir (y sin propuesta), se recomienda repetir el test de rampa. 6 semanas (antes 10):
+ * en la vuelta a la bici el FTP sube rápido y el usuario prefiere medir a menudo.
+ */
+export const RETEST_AFTER_DAYS = 42;
 
 export type SuggestionSource = "best_effort" | "garmin";
 

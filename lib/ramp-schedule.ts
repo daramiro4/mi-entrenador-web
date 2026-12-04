@@ -1,5 +1,5 @@
 import { isRampTest } from "./labels";
-import { getMondayOfWeek } from "./week";
+import { addDays, getMondayOfWeek } from "./week";
 import type { PlannedSession, PlannedSessionNotes, SessionType } from "./types";
 
 /** Campos de la sesión que se guardan al convertirla en test de rampa o al deshacerlo. */
@@ -68,4 +68,32 @@ export function rampTestRevertPatch(session: PlannedSession): RampSchedulePatch 
     status: from?.status ?? "planned",
     notes: from?.notes ?? null,
   } as RampSchedulePatch & { status: "planned" | "degraded" };
+}
+
+export type RampTestSlot =
+  | { kind: "scheduled"; session: PlannedSession }
+  | { kind: "suggest"; session: PlannedSession }
+  | { kind: "none" };
+
+/** Preferencia al elegir dónde poner el test: cambiar intensidad por intensidad, luego una Z2, y solo si no un descanso. */
+const SLOT_PREFERENCE: Partial<Record<SessionType, number>> = { quality: 0, z2: 1, rest: 2 };
+
+/**
+ * Día de esta semana para el test de rampa que recomienda el aviso de "toca revisar tu FTP". Si ya hay uno pendiente,
+ * lo devuelve; si no, el mejor hueco de hoy en adelante: nunca el día siguiente a fuerza (piernas cargadas, misma
+ * regla que lib/redistribute.ts), primero una calidad, luego una Z2, luego un descanso, y dentro de eso el más próximo.
+ */
+export function pickRampTestDay(weekSessions: PlannedSession[], today: string): RampTestSlot {
+  const pending = weekSessions.find((s) => isRampTest(s) && (s.status === "planned" || s.status === "degraded") && s.date >= today);
+  if (pending) return { kind: "scheduled", session: pending };
+
+  const byDate = new Map(weekSessions.map((s) => [s.date, s]));
+  const candidates = weekSessions
+    .filter((s) => canScheduleRampTest(s, weekSessions, today))
+    .filter((s) => {
+      const prev = byDate.get(addDays(s.date, -1));
+      return !(prev?.session_type === "strength" && prev.status !== "skipped");
+    })
+    .sort((a, b) => (SLOT_PREFERENCE[a.session_type] ?? 9) - (SLOT_PREFERENCE[b.session_type] ?? 9) || a.date.localeCompare(b.date));
+  return candidates[0] ? { kind: "suggest", session: candidates[0] } : { kind: "none" };
 }
