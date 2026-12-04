@@ -7,6 +7,8 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { LinkButton } from "@/components/ui/Button";
 import { ExtraSessionButton } from "@/components/dashboard/ExtraSessionButton";
 import { offersExtraBike } from "@/lib/extra-session";
+import { canDoOnSpinning } from "@/lib/spinning";
+import { SpinningButton } from "@/components/dashboard/SpinningButton";
 import { SendToGarminButton } from "@/components/dashboard/SendToGarminButton";
 import { PlannedSessionActions } from "@/components/dashboard/PlannedSessionActions";
 import { PLANNED_SESSION_STATUS_LABEL, RAMP_TEST_LABEL, isRampTest } from "@/lib/labels";
@@ -152,6 +154,7 @@ export function TodaySessionCard({
           />
         )}
         <div className={`flex flex-wrap items-center gap-2 ${todaySession && type !== "rest" ? "mt-4" : ""}`}>
+          {canDoOnSpinning(todaySession) && <SpinningButton plannedSessionId={todaySession!.id} />}
           {offersExtraBike(type) && <ExtraSessionButton />}
           <Link href="/workouts" className="inline-flex min-h-11 items-center px-3 text-[15px] font-medium text-accent">
             Plantillas de entreno

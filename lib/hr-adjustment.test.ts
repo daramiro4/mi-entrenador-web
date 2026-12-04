@@ -4,6 +4,13 @@ import { assessZ2, describeHrAdjustment, hrAdjustedFtp, isPoorRecovery, z2PowerR
 const base = { pctBefore: 0, avgPower: 140, ftpUsed: 212, zones: { z1: 0, z2: 0, z3: 0, z4: 0, z5: 0 }, sleepMinutes: 450, restingHr: 47, restingHrBaseline: 47 };
 const zones = (high: number) => ({ z1: 0, z2: 100 - high, z3: high, z4: 0, z5: 0 });
 
+describe("Z2 sin potencia (spinning por pulso)", () => {
+  it("no cambia el descuento: sin vatios no hay nada que comparar", () => {
+    expect(assessZ2({ ...base, pctBefore: 20, avgPower: null, zones: zones(80) })).toMatchObject({ pct_after: 20, outcome: "skipped" });
+    expect(assessZ2({ ...base, pctBefore: 20, avgPower: null, zones: zones(5) })).toMatchObject({ pct_after: 20, outcome: "skipped" });
+  });
+});
+
 describe("z3PlusShare / z2PowerRange", () => {
   it("fracción de tiempo en Z3+", () => {
     expect(z3PlusShare({ z1: 100, z2: 100, z3: 100, z4: 100, z5: 0 })).toBe(0.5);

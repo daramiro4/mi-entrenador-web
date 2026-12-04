@@ -3,6 +3,7 @@ import type { PlannedSession } from "./types";
 import { hrAdjustedFtp } from "./hr-adjustment";
 import { resolveBaseFtp, type FtpSource } from "./ftp-base";
 import { RIDE_LIMITS, z2MinutesForTss } from "./ride-limits";
+import { buildSpinningPayload } from "./spinning";
 import { isRampTest } from "./labels";
 
 export interface SendToGarminResult {
@@ -15,7 +16,7 @@ export interface GarminWorkoutStepPreview {
   duration_minutes: number;
   target_low_watts?: number;
   target_high_watts?: number;
-  /** Solo en la sesión extra por pulso: número de zona de pulso de Garmin (1-5). */
+  /** Solo en los entrenos por pulso (bici extra, spinning): número de zona de pulso de Garmin (1-5). */
   target_hr_zone?: number;
 }
 
@@ -249,4 +250,20 @@ export async function sendExtraSessionToGarmin(
   spice = false
 ): Promise<SendToGarminResult> {
   return sendGarminPayload(buildExtraSessionPayload(variant, date, spice));
+}
+
+/**
+ * Sesión del plan hecha en spinning por pulso (lib/spinning.ts): el servicio construye el entreno por zonas
+ * de pulso, sin FTP. La duración de la Z2 respeta el mismo tope que el rodillo.
+ */
+export async function previewPlannedSessionAsSpinning(session: PlannedSession, maxRideMinutes: number): Promise<PreviewGarminResult> {
+  const built = buildSpinningPayload(session, maxRideMinutes);
+  if (!built.ok) return { ok: false, error: built.error, preview: null };
+  return previewGarminPayload(built.payload);
+}
+
+export async function sendPlannedSessionAsSpinning(session: PlannedSession, maxRideMinutes: number): Promise<SendToGarminResult> {
+  const built = buildSpinningPayload(session, maxRideMinutes);
+  if (!built.ok) return { ok: false, error: built.error };
+  return sendGarminPayload(built.payload);
 }
