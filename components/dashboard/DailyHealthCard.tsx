@@ -1,5 +1,5 @@
 import type { DailyMetricsRow } from "@/lib/types";
-import { summarizeHealthMetrics, type HealthMetricKey } from "@/lib/health-metrics";
+import { HRV_ENABLED, summarizeHealthMetrics, type HealthMetricKey } from "@/lib/health-metrics";
 import { deltaVsAverage, lastValues } from "@/lib/dashboard-v2";
 import { Sparkline } from "@/components/ui/Sparkline";
 import { MIN_POINTS } from "./MetricSparkline";
@@ -27,10 +27,20 @@ function contextLine(delta: number | null, ageLabel: string | null): string {
  * Señales del cuerpo (Sueño, VFC, FC en reposo, Body Battery): valor, diferencia con la media de 14 días y
  * sparkline. Una métrica sin ningún dato en la base NO se pinta (no se inventa): se dice en una línea aparte.
  */
-export function DailyHealthCard({ history, today }: { history: DailyMetricsRow[]; today: string }) {
+export function DailyHealthCard({
+  history,
+  today,
+  showHrv = HRV_ENABLED,
+}: {
+  history: DailyMetricsRow[];
+  today: string;
+  /** Con la VFC apagada (HRV_ENABLED) no hay ni tarjeta ni aviso de que falta. */
+  showHrv?: boolean;
+}) {
   const metrics = summarizeHealthMetrics(history, today);
-  const shown = KPIS.filter(({ key }) => metrics.find((m) => m.key === key)!.text !== null);
-  const missing = KPIS.filter(({ key }) => metrics.find((m) => m.key === key)!.text === null);
+  const kpis = showHrv ? KPIS : KPIS.filter(({ key }) => key !== "hrv");
+  const shown = kpis.filter(({ key }) => metrics.find((m) => m.key === key)!.text !== null);
+  const missing = kpis.filter(({ key }) => metrics.find((m) => m.key === key)!.text === null);
   const hasToday = metrics.some((m) => m.isToday);
 
   return (

@@ -1,14 +1,14 @@
 import type { DailyMetricsRow } from "@/lib/types";
-import { ageLabel } from "@/lib/health-metrics";
+import { ageLabel, HRV_ENABLED } from "@/lib/health-metrics";
 import { DailyHealthCard } from "./DailyHealthCard";
 import { HrvBandChart } from "./HrvBandChart";
 
-/** Contenido de /cuerpo (compartido con la vista previa): cabecera, 4 señales y la VFC contra tu normal. */
+/** Contenido de /cuerpo (compartido con la vista previa): cabecera, las señales y la VFC contra tu normal (apagada mientras HRV_ENABLED sea false). */
 export function CuerpoView({ history, today }: { history: DailyMetricsRow[]; today: string }) {
   const last = history.length > 0 ? history[history.length - 1].date : null;
   const age = last ? ageLabel(last, today) : null;
   const hrvRows = history.map((r) => ({ date: r.date, hrv_ms: r.hrv_ms }));
-  const hasHrv = hrvRows.some((r) => r.hrv_ms != null && r.hrv_ms > 0);
+  const hasHrv = HRV_ENABLED && hrvRows.some((r) => r.hrv_ms != null && r.hrv_ms > 0);
 
   return (
     <div className="flex flex-col gap-3 sm:gap-4">

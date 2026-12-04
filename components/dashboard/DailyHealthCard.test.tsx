@@ -38,7 +38,7 @@ describe("KPIs de salud", () => {
   });
 
   it("con VFC sincronizada, también tiene su tarjeta", () => {
-    const html = renderToStaticMarkup(<DailyHealthCard history={[row("2026-11-02", { hrv_ms: 54 })]} today="2026-11-02" />);
+    const html = renderToStaticMarkup(<DailyHealthCard history={[row("2026-11-02", { hrv_ms: 54 })]} today="2026-11-02" showHrv />);
     expect(html).toContain(">VFC<");
     expect(html).toContain("54");
   });
@@ -58,9 +58,14 @@ describe("KPIs de salud", () => {
     expect(renderToStaticMarkup(<DailyHealthCard history={mk(4)} today="2026-11-02" />)).toContain("Tendencia de FC reposo, últimos 14 días");
   });
 
-  it("la VFC vacía lo dice sin inventar datos", () => {
-    const html = renderToStaticMarkup(<DailyHealthCard history={history} today="2026-11-02" />);
+  it("la VFC vacía lo dice sin inventar datos (con la VFC activada)", () => {
+    const html = renderToStaticMarkup(<DailyHealthCard history={history} today="2026-11-02" showHrv />);
     expect(html).toContain("Garmin no está enviando la VFC");
+  });
+
+  it("con la VFC apagada no hay tarjeta ni aviso, aunque haya datos", () => {
+    const html = renderToStaticMarkup(<DailyHealthCard history={[...history, row("2026-11-02", { hrv_ms: 54 })]} today="2026-11-02" showHrv={false} />);
+    expect(html).not.toContain("VFC");
   });
 
   it("sin ningún dato: mensaje vacío y sin tendencias", () => {

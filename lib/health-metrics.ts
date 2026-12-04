@@ -1,6 +1,14 @@
 import type { DailyMetricsRow } from "@/lib/types";
 import { daysBetween } from "@/lib/week";
 
+/**
+ * VFC apagada temporalmente (2026-12-04): el reloj del usuario no la calcula de forma automática por la noche
+ * (solo con la medición manual con banda, que no va a hacer a diario), así que `daily_metrics.hrv_ms` está
+ * siempre vacío. Con `false`, Cuerpo no muestra ni la tarjeta, ni el gráfico, ni el aviso de "sin datos".
+ * Para volver a mostrarla, poner `true`: el resto del código sigue intacto.
+ */
+export const HRV_ENABLED = false;
+
 export type HealthMetricKey = "sleep" | "stress" | "hrv" | "rhr" | "bodyBattery";
 
 interface MetricDef {
