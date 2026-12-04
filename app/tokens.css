@@ -22,11 +22,12 @@
   --surface-blur: blur(28px) saturate(180%);
   /* Superficie opaca para hojas, menús y celdas dentro de una tarjeta. */
   --surface-solid: #ffffff;
-  --surface-2: rgba(120, 120, 128, 0.12);
+  /* Relleno gris al 8 % (no 12 %): con 12 %, el acento y el texto secundario sobre él no llegan a 4,5:1. */
+  --surface-2: rgba(120, 120, 128, 0.08);
   --label: #1d1d1f;
   --label-2: #6e6e73;
   --separator: rgba(60, 60, 67, 0.14);
-  --fill: rgba(120, 120, 128, 0.12);
+  --fill: rgba(120, 120, 128, 0.08);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.07);
   --bar-bg: rgba(255, 255, 255, 0.78);
   --bar-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
@@ -34,6 +35,8 @@
   --glow-2: rgba(122, 90, 248, 0.06);
 
   --accent: #0070bb; /* azul Garmin */
+  /* Acento como texto/icono (utilidades text-/bg-/border-accent). En claro es el mismo azul. */
+  --accent-text: #0070bb;
   --accent-fill: #0070bb; /* fondo de botón primario (texto blanco: 5,2:1) */
   --on-accent: #ffffff;
 
@@ -76,13 +79,15 @@
   --label: #f5f5f7;
   --label-2: #a1a1a6;
   --separator: rgba(84, 84, 88, 0.55);
-  --fill: rgba(120, 120, 128, 0.24);
+  --fill: rgba(120, 120, 128, 0.2);
   --shadow: none;
   --bar-bg: rgba(28, 28, 30, 0.82);
   --bar-shadow: none;
   --glow-1: transparent;
   --glow-2: transparent;
-  --accent: #0a84ff;
+  --accent: #0a84ff; /* series de gráficos */
+  /* Texto en acento: #0A84FF sobre los rellenos grises se queda en 3,8:1; #409CFF pasa AA. */
+  --accent-text: #409cff;
   --accent-fill: #0071e3; /* #0A84FF con texto blanco no llega a 4,5:1 */
   --on-accent: #ffffff;
   --success-fill: #30d158;
@@ -107,13 +112,14 @@
     --label: #f5f5f7;
     --label-2: #a1a1a6;
     --separator: rgba(84, 84, 88, 0.55);
-    --fill: rgba(120, 120, 128, 0.24);
+    --fill: rgba(120, 120, 128, 0.2);
     --shadow: none;
     --bar-bg: rgba(28, 28, 30, 0.82);
     --bar-shadow: none;
     --glow-1: transparent;
     --glow-2: transparent;
     --accent: #0a84ff;
+    --accent-text: #409cff;
     --accent-fill: #0071e3;
     --on-accent: #ffffff;
     --success-fill: #30d158;

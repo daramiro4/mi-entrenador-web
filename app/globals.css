@@ -11,7 +11,7 @@
   --color-asphalt: var(--bg);
   --color-steel: var(--surface-solid);
   --color-steel-2: var(--surface-2);
-  --color-ember: var(--accent);
+  --color-ember: var(--accent-text);
   --color-volt: var(--volt);
   --color-fatiga: var(--danger);
   --color-paper: var(--label);
@@ -24,7 +24,7 @@
   --color-label-2: var(--label-2);
   --color-separator: var(--separator);
   --color-fill: var(--fill);
-  --color-accent: var(--accent);
+  --color-accent: var(--accent-text);
   --color-accent-fill: var(--accent-fill);
   --color-on-accent: var(--on-accent);
   --color-success: var(--success);
@@ -81,7 +81,7 @@ h1 { letter-spacing: -0.025em; }
 .font-mono.uppercase { text-transform: none; letter-spacing: -0.005em; }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 
