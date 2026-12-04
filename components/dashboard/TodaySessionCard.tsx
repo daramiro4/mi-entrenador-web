@@ -8,6 +8,8 @@ import { LinkButton } from "@/components/ui/Button";
 import { ExtraSessionButton } from "@/components/dashboard/ExtraSessionButton";
 import { offersExtraBike } from "@/lib/extra-session";
 import { canDoOnSpinning } from "@/lib/spinning";
+import { displayPlannedTss, type Z2TargetContext } from "@/lib/z2-target";
+
 import { SpinningButton } from "@/components/dashboard/SpinningButton";
 import { SendToGarminButton } from "@/components/dashboard/SendToGarminButton";
 import { PlannedSessionActions } from "@/components/dashboard/PlannedSessionActions";
@@ -48,6 +50,7 @@ export function TodaySessionCard({
   today,
   adaptation,
   power,
+  z2Ctx,
 }: {
   todaySession: PlannedSession | null;
   weekSessions: PlannedSession[];
@@ -56,6 +59,8 @@ export function TodaySessionCard({
   today: string;
   adaptation: string | null;
   power: PowerInfo | null;
+  /** Tope del rodillo y descuento por pulso: el TSS de la Z2 es el que da tal como se envía (lib/z2-target.ts). */
+  z2Ctx?: Z2TargetContext;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const notes = todaySession?.notes as { duration_minutes?: number } | null;
@@ -65,7 +70,8 @@ export function TodaySessionCard({
   const resolved = todaySession != null && !open && type !== "rest";
 
   const facts: string[] = [];
-  if (todaySession?.planned_tss != null) facts.push(`${todaySession.planned_tss} TSS`);
+  const todayTss = todaySession ? displayPlannedTss(todaySession, z2Ctx) : null;
+  if (todayTss != null) facts.push(`${todayTss} TSS`);
   if (power) facts.push(`${power.pctLow}–${power.pctHigh} % del FTP`);
   if (power?.wattsLow != null) facts.push(`${power.wattsLow}–${power.wattsHigh} W`);
   if (notes?.duration_minutes != null) facts.push(`${notes.duration_minutes} min`);
@@ -151,6 +157,7 @@ export function TodaySessionCard({
             today={today}
             embedded
             showSend={false}
+            z2Ctx={z2Ctx}
           />
         )}
         <div className={`flex flex-wrap items-center gap-2 ${todaySession && type !== "rest" ? "mt-4" : ""}`}>

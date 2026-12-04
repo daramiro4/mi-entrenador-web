@@ -2,6 +2,7 @@ import type { ActivityRow, PlannedSession, StrengthSessionRow } from "./types";
 import { addDays, getWeekdayIndex } from "./week";
 import { estimateHrTss, HR_TSS_PER_HOUR } from "./hr-zones";
 import { plannedStrengthTssForSession, loadBasedTss } from "./strength/tss";
+import { expectedZ2Tss, type Z2TargetContext } from "./z2-target";
 
 /** Provisional (configurable): % del TSS planificado para contar una semana en la racha. */
 export const STREAK_MIN_PCT = 85;
@@ -52,7 +53,12 @@ type PlannedTssInput = Pick<PlannedSession, "planned_tss"> & Partial<Pick<Planne
  * visible. El test de rampa (quality sin TSS) no se estima. Devuelve `estimated: true` en ese caso.
  * La fuerza planificada también se estima (`plannedStrengthTssForSession`): cuenta en el objetivo como bloque propio.
  */
-export function sessionTargetTss(session: PlannedTssInput): { tss: number; estimated: boolean } {
+export function sessionTargetTss(session: PlannedTssInput, ctx?: Z2TargetContext): { tss: number; estimated: boolean } {
+  // Z2 con contexto: el TSS que da tal como se envía al reloj (tope del rodillo y descuento por pulso).
+  if (ctx && session.session_type === "z2") {
+    const expected = expectedZ2Tss({ session_type: "z2", planned_tss: session.planned_tss, notes: session.notes }, ctx);
+    if (expected != null) return { tss: expected, estimated: session.planned_tss == null };
+  }
   if (session.planned_tss != null) return { tss: session.planned_tss, estimated: false };
   const strength = plannedStrengthTssForSession(session);
   if (strength != null) return { tss: strength, estimated: true };
@@ -63,13 +69,13 @@ export function sessionTargetTss(session: PlannedTssInput): { tss: number; estim
   return { tss: 0, estimated: false };
 }
 
-export function sumPlannedTss(sessions: PlannedTssInput[]): number {
-  return Math.round(sessions.reduce((acc, s) => acc + sessionTargetTss(s).tss, 0));
+export function sumPlannedTss(sessions: PlannedTssInput[], ctx?: Z2TargetContext): number {
+  return Math.round(sessions.reduce((acc, s) => acc + sessionTargetTss(s, ctx).tss, 0));
 }
 
 /** true si el objetivo de la semana incluye sesiones estimadas por duración (sin `planned_tss`). */
-export function plannedTssIsEstimated(sessions: PlannedTssInput[]): boolean {
-  return sessions.some((s) => sessionTargetTss(s).estimated);
+export function plannedTssIsEstimated(sessions: PlannedTssInput[], ctx?: Z2TargetContext): boolean {
+  return sessions.some((s) => sessionTargetTss(s, ctx).estimated);
 }
 
 /** Titular humano de la semana según % del TSS objetivo. */

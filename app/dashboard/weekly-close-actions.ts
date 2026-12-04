@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveSeason } from "@/lib/seasons";
+import { withExpectedZ2Tss, z2TargetContext } from "@/lib/z2-target";
 import { getPlannedSessionsForWeek } from "@/lib/planned-sessions";
 import { generateAndSaveWeeklyPlan } from "@/lib/weekly-plan";
 import { getWeeklyNarrativeForWeek, insertWeeklyNarrative } from "@/lib/weekly-narratives";
@@ -59,7 +60,12 @@ export async function ensureCurrentWeekGeneratedAction(): Promise<void> {
         getActivitiesForWeek(supabase, user.id, previousWeekStart),
         getFatigueIndexHistory(supabase, user.id, previousWeekStart),
       ]);
-      const narrative = await generateGroundedWeeklyNarrative(previousWeekSessions, previousWeekStart, activities, fatigue);
+      const narrative = await generateGroundedWeeklyNarrative(
+        withExpectedZ2Tss(previousWeekSessions, z2TargetContext(season.notes)),
+        previousWeekStart,
+        activities,
+        fatigue
+      );
       await insertWeeklyNarrative(supabase, user.id, season.id, previousWeekStart, narrative);
     }
   } catch (narrativeError) {

@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getPlannedSessionById, mergePlannedSessionNotes } from "@/lib/planned-sessions";
 import { getFatigueIndexForDate } from "@/lib/metrics";
 import { generateWeeklyNarrativeText } from "@/lib/narrative";
+import { getActiveSeason } from "@/lib/seasons";
+import { withExpectedZ2Tss, z2TargetContext } from "@/lib/z2-target";
 import { buildSessionReviewPrompt, validReview, type SessionReview } from "@/lib/session-review";
 
 export interface SessionReviewResult {
@@ -44,16 +46,19 @@ export async function generateSessionReviewAction(plannedSessionId: string): Pro
     .maybeSingle();
   if (!activity) return { ok: false, error: "No se encontró la actividad enlazada.", review: null };
 
-  const [fatigue, exercisesRes] = await Promise.all([
+  const [fatigue, exercisesRes, season] = await Promise.all([
     getFatigueIndexForDate(supabase, user.id, activity.date),
     activity.activity_type === "strength"
       ? supabase.from("strength_sessions").select("*").eq("user_id", user.id).eq("activity_id", activity.id)
       : Promise.resolve({ data: [] }),
+    getActiveSeason(supabase, user.id),
   ]);
+  // La IA compara plan con real: la Z2 se compara con lo que da tal como se envió (lib/z2-target.ts).
+  const [sessionForPrompt] = withExpectedZ2Tss([session], z2TargetContext(season?.notes));
 
   try {
     const text = await generateWeeklyNarrativeText(
-      buildSessionReviewPrompt(session, activity, {
+      buildSessionReviewPrompt(sessionForPrompt, activity, {
         fatigueRecommendation: fatigue?.recommendation ?? null,
         exercises: exercisesRes.data ?? [],
       }),

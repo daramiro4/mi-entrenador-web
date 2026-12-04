@@ -14,6 +14,7 @@ import { getLatestFtp, getLatestFatigueIndex } from "@/lib/metrics";
 import { getPlannedSessionsForWeek, getPlannedSessionsSince } from "@/lib/planned-sessions";
 import { getStrengthSessionsForWeek } from "@/lib/strength-sessions";
 import { computeProgressSignal } from "@/lib/progress";
+import { z2TargetContext } from "@/lib/z2-target";
 import { getLatestWeeklyNarrative } from "@/lib/weekly-narratives";
 import { addDays, getMondayOfWeek, todayISODate } from "@/lib/week";
 import { AppShell } from "@/components/ui/AppShell";
@@ -50,6 +51,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   if (!season) {
     redirect("/onboarding");
   }
+  // Objetivo de las Z2 tal como se envían al reloj (tope del rodillo y descuento por pulso): lib/z2-target.ts.
+  const z2Ctx = z2TargetContext(season.notes);
 
   const today = todayISODate();
   const weekStartDate = getMondayOfWeek(today);
@@ -77,7 +80,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const progress = latestFtp
     ? computeProgressSignal(
-        await getPlannedSessionsSince(supabase, user.id, latestFtp.date, today)
+        await getPlannedSessionsSince(supabase, user.id, latestFtp.date, today),
+        z2Ctx
       )
     : null;
 
@@ -101,8 +105,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     const start = addDays(weekStartDate, -7 * i);
     const end = addDays(start, 6);
     return {
-      plannedTss: sumPlannedTss(plannedSince84.filter((s) => s.date >= start && s.date <= end)),
-      plannedIsEstimate: plannedTssIsEstimated(plannedSince84.filter((s) => s.date >= start && s.date <= end)),
+      plannedTss: sumPlannedTss(plannedSince84.filter((s) => s.date >= start && s.date <= end), z2Ctx),
+      plannedIsEstimate: plannedTssIsEstimated(plannedSince84.filter((s) => s.date >= start && s.date <= end), z2Ctx),
       completedTss: sumTss(activities84.filter((a) => a.date >= start && a.date <= end)),
     };
   });
@@ -196,6 +200,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               today={today}
               adaptation={adaptation}
               power={power}
+              z2Ctx={z2Ctx}
             />
           </div>
         </div>
@@ -207,6 +212,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           strengthSessions={weeklyStrengthSessions}
           today={today}
           weekStartDate={weekStartDate}
+          z2Ctx={z2Ctx}
           header={
             <WeekHeader
               completedTss={completedTssView}

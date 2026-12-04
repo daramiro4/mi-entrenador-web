@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { withExpectedZ2Tss, z2TargetContext } from "@/lib/z2-target";
 import { getActiveSeason, resetSeasonHrAdjustment, setSeasonMaxRideMinutes, setSeasonProvisionalFtp, updateSeasonGoals } from "@/lib/seasons";
 import { buildGoalsUpdate, type GoalsInput } from "@/lib/goals";
 import { validateMaxRideMinutes } from "@/lib/ride-limits";
@@ -104,6 +105,7 @@ export async function regenerateWeeklyNarrativesAction(): Promise<RegenerateNarr
 
   const narratives = await listWeeklyNarratives(supabase, user.id);
   if (narratives.length === 0) return { ok: false, error: "No hay narrativas guardadas que regenerar." };
+  const z2Ctx = z2TargetContext((await getActiveSeason(supabase, user.id))?.notes);
 
   const results = await Promise.all(
     narratives.map(async (n) => {
@@ -113,7 +115,7 @@ export async function regenerateWeeklyNarrativesAction(): Promise<RegenerateNarr
         getActivitiesForWeek(supabase, user.id, n.week_start_date),
         getFatigueIndexHistory(supabase, user.id, n.week_start_date),
       ]);
-      const result = await generateGroundedWeeklyNarrativeDetailed(sessions, n.week_start_date, activities, fatigue);
+      const result = await generateGroundedWeeklyNarrativeDetailed(withExpectedZ2Tss(sessions, z2Ctx), n.week_start_date, activities, fatigue);
       await updateWeeklyNarrativeText(supabase, user.id, n.id, result.text);
       return result.source;
     })

@@ -8,6 +8,8 @@ import { addDays, getWeekdayIndex } from "@/lib/week";
 import type { ActivityRow, PlannedSession, SessionType, StrengthSessionRow } from "@/lib/types";
 import { isRampTest } from "@/lib/labels";
 import { PlannedSessionActions } from "./PlannedSessionActions";
+import { displayPlannedTss, type Z2TargetContext } from "@/lib/z2-target";
+
 import { ActivityDetailSheet } from "./ActivityDetailSheet";
 
 const DAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -31,6 +33,7 @@ export function WeeklyStrip({
   header,
   weekStartDate,
   emptyMessage = "Aún no hay plan: se generará con el motor de entrenamiento.",
+  z2Ctx,
 }: {
   sessions: PlannedSession[];
   activities: ActivityRow[];
@@ -39,6 +42,8 @@ export function WeeklyStrip({
   header?: ReactNode;
   weekStartDate: string;
   emptyMessage?: string;
+  /** Tope del rodillo y descuento por pulso: el TSS de la Z2 es el que da tal como se envía. */
+  z2Ctx?: Z2TargetContext;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Entreno hecho abierto en el globo de análisis (gráficas + explicación).
@@ -92,7 +97,7 @@ export function WeeklyStrip({
               disabled={!isSelectable}
               aria-pressed={isSelectable ? isSelected : undefined}
               aria-current={isToday ? "date" : undefined}
-              aria-label={`${day}${session ? `, ${ramp ? "test de rampa" : TYPE_SHORT[session.session_type] === "—" ? "descanso" : TYPE_NAME[session.session_type]}` : ""}${session?.planned_tss != null ? `, ${session.planned_tss} TSS` : ""}, ${stateText}`}
+              aria-label={`${day}${session ? `, ${ramp ? "test de rampa" : TYPE_SHORT[session.session_type] === "—" ? "descanso" : TYPE_NAME[session.session_type]}` : ""}${session && displayPlannedTss(session, z2Ctx) != null ? `, ${displayPlannedTss(session, z2Ctx)} TSS` : ""}, ${stateText}`}
               onClick={() => {
                 // Un entreno ya hecho abre su análisis; el resto (previsto, saltado…) sigue mostrando las acciones del día.
                 if (session!.status === "done" && session!.actual_activity_id != null) {
@@ -116,7 +121,7 @@ export function WeeklyStrip({
               ) : (
                 <span className="truncate text-[11px] text-label-2 sm:text-[13px]">{typeName}</span>
               )}
-              <span className="hidden text-[15px] font-semibold text-label sm:block">{session?.planned_tss ?? "—"}</span>
+              <span className="hidden text-[15px] font-semibold text-label sm:block">{(session && displayPlannedTss(session, z2Ctx)) ?? "—"}</span>
               <span className="hidden text-xs text-label-2 sm:block">{shortState}</span>
             </button>
           );
@@ -143,6 +148,7 @@ export function WeeklyStrip({
             activities={activities}
             strengthSessions={strengthSessions}
             today={today}
+            z2Ctx={z2Ctx}
           />
         </div>
       )}

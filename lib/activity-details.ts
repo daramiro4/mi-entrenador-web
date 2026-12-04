@@ -18,6 +18,7 @@ import { isRampTest } from "./labels";
 import { getFatigueIndexForDate, getFtpHistory } from "./metrics";
 import { getPlannedSessionsForWeek } from "./planned-sessions";
 import { getActiveSeason } from "./seasons";
+import { expectedZ2Tss, z2TargetContext } from "./z2-target";
 import type { PlannedSession } from "./types";
 import { getMondayOfWeek } from "./week";
 
@@ -73,12 +74,12 @@ export async function loadActivityDetail(supabase: Client, userId: string, activ
   const context: AnalysisContext = {
     kind,
     planned: session != null,
-    plannedTss: session?.planned_tss ?? null,
+    plannedTss: session ? expectedZ2Tss(session, z2TargetContext(season?.notes)) ?? session.planned_tss : null,
     ftp: base?.watts ?? null,
     z2Band,
     hrDiscountPct: hrAdj?.pct_before ?? 0,
     weekDoneTss: sumTss(weekActivities),
-    weekPlannedTss: sumPlannedTss(weekSessions),
+    weekPlannedTss: sumPlannedTss(weekSessions, z2TargetContext(season?.notes)),
     acwr: fatigue?.acwr_ratio != null ? Number(fatigue.acwr_ratio) : null,
     recommendation: fatigue?.recommendation ?? null,
     rampFtp: rampResult?.status === "saved" ? rampResult.ftp_watts ?? null : null,

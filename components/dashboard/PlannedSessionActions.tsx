@@ -18,6 +18,8 @@ import { getValidRedistributionDates } from "@/lib/redistribute";
 import { formatHrZoneMinutes } from "@/lib/hr-zones";
 import { describeHrAdjustment } from "@/lib/hr-adjustment";
 import { plannedStrengthTssForSession, loadBasedTss } from "@/lib/strength/tss";
+import { displayPlannedTss, type Z2TargetContext } from "@/lib/z2-target";
+
 import { SendToGarminButton } from "./SendToGarminButton";
 import { SessionReview } from "./SessionReview";
 
@@ -29,7 +31,8 @@ const SECONDARY_BTN =
 
 function activityStats(
   session: PlannedSession,
-  activity: ActivityRow | undefined
+  activity: ActivityRow | undefined,
+  z2Ctx?: Z2TargetContext
 ): { label: string; value: string }[] {
   if (!activity) return [];
   const stats: { label: string; value: string }[] = [];
@@ -39,7 +42,7 @@ function activityStats(
   const tssValue = strength ? strength.tss : activity.tss;
   if (tssValue != null) {
     const approx = strength?.estimated ? "≈" : "";
-    const target = session.planned_tss ?? plannedStrengthTssForSession(session);
+    const target = displayPlannedTss(session, z2Ctx) ?? plannedStrengthTssForSession(session);
     stats.push({
       label: "TSS",
       value: target != null ? `${approx}${Math.round(tssValue)} / ${Math.round(target)}` : `${approx}${Math.round(tssValue)}`,
@@ -118,6 +121,7 @@ export function PlannedSessionActions({
   today,
   embedded = false,
   showSend = true,
+  z2Ctx,
 }: {
   session: PlannedSession;
   weekSessions: PlannedSession[];
@@ -128,6 +132,8 @@ export function PlannedSessionActions({
   embedded?: boolean;
   /** Mostrar "Enviar a Garmin" (secundario). En la tarjeta de hoy es el botón principal, aparte. */
   showSend?: boolean;
+  /** Tope del rodillo y descuento por pulso: el TSS objetivo de la Z2 es el que da tal como se envía. */
+  z2Ctx?: Z2TargetContext;
 }) {
   const wrapperClass = embedded ? "space-y-2" : "pt-3 border-t border-separator space-y-2";
   const [isPending, startTransition] = useTransition();
@@ -152,7 +158,7 @@ export function PlannedSessionActions({
       session.actual_activity_id != null
         ? activities.find((a) => a.id === session.actual_activity_id)
         : undefined;
-    const stats = activityStats(session, linkedActivity);
+    const stats = activityStats(session, linkedActivity, z2Ctx);
     const hrZones = hrZoneSummary(linkedActivity);
     const hrAdjustmentNote = describeHrAdjustment(session.notes?.hr_adjustment);
     const exercises =
@@ -380,7 +386,7 @@ export function PlannedSessionActions({
       {mode === "skipping" && (
         <div className="space-y-2">
           <p className="text-xs text-label-2">
-            TSS perdido: {session.planned_tss}
+            TSS perdido: {displayPlannedTss(session, z2Ctx)}
             {redistributeDates.length > 0 ? " — mover a:" : " — no hay días válidos para moverlo."}
           </p>
           <div className="flex flex-wrap gap-2 items-center">

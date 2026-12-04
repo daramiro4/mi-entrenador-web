@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveSeason } from "@/lib/seasons";
+import { z2TargetContext } from "@/lib/z2-target";
 import { getFatigueIndexHistory, getFtpHistory } from "@/lib/metrics";
 import { getActivitiesBetween, getRecentActivities } from "@/lib/activities";
 import { getPlannedSessionsSince } from "@/lib/planned-sessions";
@@ -51,7 +52,7 @@ export default async function ProgresoPage() {
     const start = addDays(weekStartDate, -7 * i);
     const end = addDays(start, 6);
     return {
-      plannedTss: sumPlannedTss(plannedSince84.filter((s) => s.date >= start && s.date <= end)),
+      plannedTss: sumPlannedTss(plannedSince84.filter((s) => s.date >= start && s.date <= end), z2TargetContext(season.notes)),
       completedTss: sumTss(activities84.filter((a) => a.date >= start && a.date <= end)),
     };
   });
