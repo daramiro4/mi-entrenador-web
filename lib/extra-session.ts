@@ -34,6 +34,14 @@ const LOW_ACWR_THRESHOLD = 0.8;
 /** Semana "por detrás" si lo hecho hasta ayer no llega a este % de lo planificado hasta ayer. */
 const WEEK_BEHIND_THRESHOLD_PCT = 0.8;
 
+/**
+ * Si la vista previa empieza con el "picante" (3×2' en Z4) marcado. Solo existe en la Z2: va marcado por
+ * defecto (petición del usuario: sin marcarlo llegaba la Z2 plana y no se notaba), y se puede desmarcar.
+ */
+export function defaultSpice(variant: ExtraSessionVariant): boolean {
+  return variant === "hr_z2";
+}
+
 export interface SuggestExtraSessionInput {
   /** La fila de `fatigue_index` más reciente, o null si no hay ninguna. */
   latestFatigue: Pick<FatigueIndexRow, "date" | "recommendation" | "acwr_ratio"> | null;

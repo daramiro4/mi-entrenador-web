@@ -7,6 +7,7 @@ import { getPlannedSessionsForWeek } from "@/lib/planned-sessions";
 import { addDays, getMondayOfWeek, todayISODate } from "@/lib/week";
 import {
   EXTRA_SESSION_VARIANTS,
+  defaultSpice,
   suggestExtraSession,
   type ExtraSessionSuggestion,
   type ExtraSessionVariant,
@@ -59,7 +60,7 @@ export async function suggestExtraSessionAction(): Promise<SuggestExtraSessionRe
     return { ok: true, suggestion, preview: null };
   }
 
-  const preview = await previewExtraSessionForGarmin(suggestion.variant, today);
+  const preview = await previewExtraSessionForGarmin(suggestion.variant, today, defaultSpice(suggestion.variant));
   if (!preview.ok || !preview.preview) {
     return { ok: false, error: preview.error ?? "No se pudo generar la vista previa." };
   }

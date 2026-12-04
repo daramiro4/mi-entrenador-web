@@ -7,7 +7,7 @@ import {
   suggestExtraSessionAction,
 } from "@/app/dashboard/extra-session-actions";
 import { Button } from "@/components/ui/Button";
-import type { ExtraSessionVariant } from "@/lib/extra-session";
+import { defaultSpice, type ExtraSessionVariant } from "@/lib/extra-session";
 import type { GarminWorkoutPreview } from "@/lib/garmin";
 import { formatStepMinutes } from "@/lib/garmin-preview-detail";
 
@@ -44,7 +44,7 @@ export function ExtraSessionButton() {
         variant: result.suggestion.variant,
         reason: result.suggestion.reason,
         preview: result.preview,
-        spice: false,
+        spice: defaultSpice(result.suggestion.variant),
       });
     });
   };

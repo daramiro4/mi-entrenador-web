@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { suggestExtraSession, type SuggestExtraSessionInput } from "./extra-session";
+import { defaultSpice, suggestExtraSession, type SuggestExtraSessionInput } from "./extra-session";
 import type { PlannedSession } from "./types";
 
 function mk(
@@ -106,5 +106,13 @@ describe("suggestExtraSession", () => {
     expect(suggestExtraSession(input({ weekSessions: todayQuality }))).toMatchObject({
       variant: "hr_z2",
     });
+  });
+});
+
+describe("picante por defecto", () => {
+  it("solo la Z2 empieza con el picante marcado", () => {
+    expect(defaultSpice("hr_z2")).toBe(true);
+    expect(defaultSpice("hr_recovery")).toBe(false);
+    expect(defaultSpice("hr_intervals")).toBe(false);
   });
 });
