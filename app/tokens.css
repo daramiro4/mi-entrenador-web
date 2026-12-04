@@ -1,37 +1,128 @@
 /*
- * Tokens del sistema de diseño — ÚNICO sitio donde se editan los tonos.
- * Solo tema oscuro por ahora. Para añadir un tema claro más adelante: definir los mismos nombres bajo
- * `:root[data-theme="light"]` (todos los componentes leen estas variables, nunca hex sueltos).
+ * Tokens del sistema de diseño ("Garmin by Apple") — ÚNICO sitio donde se editan los tonos.
  *
- * Paleta: Asphalt (fondo) · Steel (tarjetas) · Steel-2 (control activo) · Ember (acción y logro) ·
- * Volt (datos y gráficas) · Fatiga (solo alerta) · Paper (texto) · Fog (texto secundario).
+ * Tema: claro por defecto; oscuro si el sistema lo pide (prefers-color-scheme) salvo que el usuario haya
+ * elegido "Claro" en /ajustes. El selector guarda la elección en localStorage y la refleja en
+ * <html data-theme="light|dark"> (sin atributo = Automático). El script de app/layout.tsx la aplica antes de
+ * pintar, así que no hay parpadeo.
+ *
+ * Color:
+ *  - Acento ÚNICO (azul Garmin) solo para lo interactivo: botones, enlaces, selección y series de gráficos.
+ *  - Estados separados del acento: bien / cuidado / descanso. `*-fill` es para rellenos (barras, puntos);
+ *    `--success`/`--warning`/`--danger` son las variantes que pasan AA como texto sobre el fondo.
+ *  - Oscuro: elevación por luminosidad (#1C1C1E, #2C2C2E), sin sombras ni vidrio.
  */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  --bg: #12151a; /* Asphalt */
-  --surface: #1b1f27; /* Steel */
-  --surface-2: #232833; /* Steel-2 */
-  --label: #f2f4f7; /* Paper */
-  --label-2: #8b92a0; /* Fog */
-  --separator: rgba(242, 244, 247, 0.08);
-  --fill: rgba(242, 244, 247, 0.08);
+  --bg: #f2f2f7;
+  /* Tarjeta de vidrio. */
+  --surface: rgba(255, 255, 255, 0.7);
+  --surface-edge: rgba(255, 255, 255, 0.92);
+  --surface-blur: blur(28px) saturate(180%);
+  /* Superficie opaca para hojas, menús y celdas dentro de una tarjeta. */
+  --surface-solid: #ffffff;
+  --surface-2: rgba(120, 120, 128, 0.12);
+  --label: #1d1d1f;
+  --label-2: #6e6e73;
+  --separator: rgba(60, 60, 67, 0.14);
+  --fill: rgba(120, 120, 128, 0.12);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.07);
+  --bar-bg: rgba(255, 255, 255, 0.78);
+  --bar-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  --glow-1: rgba(0, 112, 187, 0.09);
+  --glow-2: rgba(122, 90, 248, 0.06);
 
-  --accent: #ff4f1f; /* Ember */
-  --on-accent: #12151a; /* texto sobre Ember: Asphalt, nunca blanco (contraste) */
-  --volt: #34c6f4;
-  --danger: #e23d3d; /* Fatiga: solo alerta */
-  --success: #ff4f1f; /* logro = Ember */
-  --warning: #ff4f1f;
+  --accent: #0070bb; /* azul Garmin */
+  --accent-fill: #0070bb; /* fondo de botón primario (texto blanco: 5,2:1) */
+  --on-accent: #ffffff;
 
-  /* Métricas de salud: todas en Volt (datos y gráficas). */
-  --m-sleep: #34c6f4;
-  --m-stress: #34c6f4;
-  --m-battery: #34c6f4;
-  --m-hrv: #34c6f4;
+  --success-fill: #1f9d55;
+  --warning-fill: #c87800;
+  --danger-fill: #d6455d;
+  --success: #157a3c; /* texto "bien" (AA sobre fondo claro) */
+  --warning: #9a5b00; /* texto "cuidado" */
+  --danger: #c0334b; /* texto "descanso" / errores */
 
-  /* Radios y rejilla. */
-  --r-card: 18px;
-  --r-cell: 12px;
+  /* Compat: Volt (datos) y Ember (logro) ya no existen como colores propios: todo lo interactivo es el acento. */
+  --volt: var(--accent);
+
+  /* Métricas de salud. */
+  --m-sleep: #7a5af8;
+  --m-stress: var(--accent);
+  --m-battery: var(--accent);
+  --m-hrv: #0a9d96;
+  --m-rhr: var(--danger-fill);
+
+  /* Forma: radios 14/20/24/28 y píldora. Rejilla de 8 px. */
+  --r-sm: 14px;
+  --r-md: 20px;
+  --r-lg: 24px;
+  --r-xl: 28px;
+  --r-card: 28px;
+  --r-cell: 20px;
   --r-pill: 999px;
+}
+
+/* Valores del tema oscuro: se aplican con data-theme="dark" o, en Automático, si el sistema está en oscuro. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --surface-edge: transparent;
+  --surface-blur: none;
+  --surface-solid: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --label: #f5f5f7;
+  --label-2: #a1a1a6;
+  --separator: rgba(84, 84, 88, 0.55);
+  --fill: rgba(120, 120, 128, 0.24);
+  --shadow: none;
+  --bar-bg: rgba(28, 28, 30, 0.82);
+  --bar-shadow: none;
+  --glow-1: transparent;
+  --glow-2: transparent;
+  --accent: #0a84ff;
+  --accent-fill: #0071e3; /* #0A84FF con texto blanco no llega a 4,5:1 */
+  --on-accent: #ffffff;
+  --success-fill: #30d158;
+  --warning-fill: #ff9f0a;
+  --danger-fill: #ff6482;
+  --success: #30d158;
+  --warning: #ff9f0a;
+  --danger: #ff6482;
+  --m-sleep: #a78bfa;
+  --m-hrv: #40c8e0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface-edge: transparent;
+    --surface-blur: none;
+    --surface-solid: #1c1c1e;
+    --surface-2: #2c2c2e;
+    --label: #f5f5f7;
+    --label-2: #a1a1a6;
+    --separator: rgba(84, 84, 88, 0.55);
+    --fill: rgba(120, 120, 128, 0.24);
+    --shadow: none;
+    --bar-bg: rgba(28, 28, 30, 0.82);
+    --bar-shadow: none;
+    --glow-1: transparent;
+    --glow-2: transparent;
+    --accent: #0a84ff;
+    --accent-fill: #0071e3;
+    --on-accent: #ffffff;
+    --success-fill: #30d158;
+    --warning-fill: #ff9f0a;
+    --danger-fill: #ff6482;
+    --success: #30d158;
+    --warning: #ff9f0a;
+    --danger: #ff6482;
+    --m-sleep: #a78bfa;
+    --m-hrv: #40c8e0;
+  }
 }

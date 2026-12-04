@@ -8,17 +8,18 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export const BUTTON_VARIANT_CLASSES: Record<Variant, string> = {
-  // Primario: UNO por vista, pill Ember con texto Asphalt (nunca blanco: no llega a 4.5:1).
-  primary: "bg-accent text-on-accent btn-primary-glow hover:brightness-105",
-  secondary: "bg-surface-2 text-label hover:brightness-110",
-  ghost: "text-label-2 hover:text-label bg-transparent",
-  danger: "bg-danger/10 text-danger hover:bg-danger/15",
-  // Acción técnica/de dato (ej. forzar una sincronización).
-  volt: "bg-surface-2 text-label hover:brightness-110",
+  // Primario: UNO por vista. Píldora en el color de acento con texto blanco (AA en ambos temas).
+  primary: "bg-accent-fill text-on-accent hover:brightness-110 active:brightness-95",
+  // Secundario: relleno gris y texto en acento.
+  secondary: "bg-fill text-accent hover:bg-[color-mix(in_srgb,var(--fill)_100%,var(--label)_6%)]",
+  ghost: "text-accent hover:bg-fill bg-transparent",
+  danger: "bg-fill text-danger hover:bg-[color-mix(in_srgb,var(--fill)_100%,var(--label)_6%)]",
+  // Antigua acción "técnica" (sincronizar): ahora es un secundario más.
+  volt: "bg-fill text-accent hover:bg-[color-mix(in_srgb,var(--fill)_100%,var(--label)_6%)]",
 };
 
 const BUTTON_BASE_CLASSES =
-  "min-h-12 px-6 py-2.5 rounded-full font-sans font-semibold text-sm transition disabled:opacity-40 disabled:pointer-events-none cursor-pointer inline-flex items-center justify-center";
+  "min-h-12 px-6 py-2.5 rounded-full font-sans font-semibold text-[17px] tracking-[-0.01em] transition disabled:opacity-40 disabled:pointer-events-none cursor-pointer inline-flex items-center justify-center gap-2";
 
 export function Button({ variant = "primary", className = "", ...props }: ButtonProps) {
   return (

@@ -32,7 +32,7 @@ export function Sheet({ open, onClose, label, children }: { open: boolean; onClo
 
   if (!mounted || !open) return null;
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 sm:items-center sm:p-6" onClick={onClose} role="presentation">
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40 sm:items-center sm:p-6" onClick={onClose} role="presentation">
       <div
         ref={panel}
         role="dialog"
@@ -40,13 +40,13 @@ export function Sheet({ open, onClose, label, children }: { open: boolean; onClo
         aria-label={label}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[18px] border border-separator bg-bg p-4 outline-none sm:max-h-[90dvh] sm:max-w-[760px] sm:rounded-[18px] sm:p-6"
+        className="relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[28px] bg-bg p-4 outline-none sm:max-h-[90dvh] sm:max-w-[760px] sm:rounded-[28px] sm:p-6"
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className="sticky top-0 z-10 -mb-2 ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-label hover:brightness-110"
+          className="sticky top-0 z-10 -mb-2 ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-fill text-label-2 hover:text-label"
         >
           <X size={20} aria-hidden="true" />
         </button>
