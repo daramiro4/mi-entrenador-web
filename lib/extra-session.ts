@@ -42,6 +42,15 @@ export function defaultSpice(variant: ExtraSessionVariant): boolean {
   return variant === "hr_z2";
 }
 
+/**
+ * "¿Hago bici extra?" solo se ofrece los días de gimnasio (sesión de fuerza en el plan, hecha o no): la
+ * bici extra es un complemento del gimnasio. Los días de bici ya tienen su sesión, y los de descanso son
+ * descanso (petición del usuario, 2026-12-04).
+ */
+export function offersExtraBike(todaySessionType: string | null | undefined): boolean {
+  return todaySessionType === "strength";
+}
+
 export interface SuggestExtraSessionInput {
   /** La fila de `fatigue_index` más reciente, o null si no hay ninguna. */
   latestFatigue: Pick<FatigueIndexRow, "date" | "recommendation" | "acwr_ratio"> | null;

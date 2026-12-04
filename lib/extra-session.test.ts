@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultSpice, suggestExtraSession, type SuggestExtraSessionInput } from "./extra-session";
+import { defaultSpice, offersExtraBike, suggestExtraSession, type SuggestExtraSessionInput } from "./extra-session";
 import type { PlannedSession } from "./types";
 
 function mk(
@@ -114,5 +114,12 @@ describe("picante por defecto", () => {
     expect(defaultSpice("hr_z2")).toBe(true);
     expect(defaultSpice("hr_recovery")).toBe(false);
     expect(defaultSpice("hr_intervals")).toBe(false);
+  });
+});
+
+describe("cuándo se ofrece la bici extra", () => {
+  it("solo los días de gimnasio", () => {
+    expect(offersExtraBike("strength")).toBe(true);
+    for (const t of ["z2", "quality", "rest", null, undefined]) expect(offersExtraBike(t)).toBe(false);
   });
 });
