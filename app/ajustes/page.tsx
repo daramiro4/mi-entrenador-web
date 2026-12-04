@@ -6,6 +6,7 @@ import { PasswordForm } from "@/components/settings/PasswordForm";
 import { ProvisionalFtpForm } from "@/components/settings/ProvisionalFtpForm";
 import { MaxRideForm } from "@/components/settings/MaxRideForm";
 import { GoalsForm } from "@/components/settings/GoalsForm";
+import { ThemeSelector } from "@/components/settings/ThemeSelector";
 import { RegenerateNarrativesButton } from "@/components/settings/RegenerateNarrativesButton";
 import { resolveMaxRideMinutes } from "@/lib/ride-limits";
 import { getActiveSeason } from "@/lib/seasons";
@@ -22,8 +23,13 @@ export default async function AjustesPage() {
 
   return (
     <AppShell active={null}>
-      <h1 className="mb-6 text-3xl font-semibold">Ajustes</h1>
+      <h1 className="title-lg mb-6 px-1">Ajustes</h1>
       <div className="max-w-md space-y-6">
+        <GlassCard aria-labelledby="apariencia-title">
+          <h2 id="apariencia-title" className="mb-1 text-lg font-semibold">Apariencia</h2>
+          <p className="mb-4 text-sm text-label-2">Automático sigue el modo claro u oscuro de tu dispositivo. Se guarda en este dispositivo.</p>
+          <ThemeSelector />
+        </GlassCard>
         {season && (
           <GlassCard>
             <h2 className="mb-1 text-lg font-semibold">FTP</h2>
