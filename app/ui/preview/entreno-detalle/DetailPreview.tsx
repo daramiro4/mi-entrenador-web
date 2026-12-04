@@ -71,12 +71,12 @@ export function DetailPreview({ initial }: { initial: "z2" | "ramp" | "nochart" 
     <div className="max-w-[760px]">
       <div className="mb-4 flex gap-2">
         {(["z2", "ramp", "nochart"] as const).map((k) => (
-          <button key={k} type="button" onClick={() => setWhich(k)} className="rounded-full bg-surface-2 px-4 py-2 text-sm text-label" aria-pressed={which === k}>
+          <button key={k} type="button" onClick={() => setWhich(k)} className="min-h-11 rounded-full bg-fill px-4 text-sm text-accent aria-pressed:bg-accent-fill aria-pressed:text-on-accent" aria-pressed={which === k}>
             {k === "z2" ? "Z2" : k === "ramp" ? "Test de rampa" : "Sin gráfica"}
           </button>
         ))}
       </div>
-      <div className="rounded-[18px] border border-separator bg-bg p-4 sm:p-6">
+      <div className="rounded-[28px] bg-bg p-4 sm:p-6">
         <ActivityDetailView
           key={which}
           data={data}
@@ -90,6 +90,7 @@ export function DetailPreview({ initial }: { initial: "z2" | "ramp" | "nochart" 
           onRegenerate={() => {}}
           onRetryAnalysis={() => {}}
           onManage={() => {}}
+          onUndo={() => {}}
         />
       </div>
     </div>

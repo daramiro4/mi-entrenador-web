@@ -7,7 +7,7 @@ export default async function PreviewActivityDetail({ searchParams }: { searchPa
   if (process.env.UI_PREVIEW !== "1" && process.env.NODE_ENV === "production") notFound();
   return (
     <AppShell active="hoy">
-      <h1 className="mb-6 text-3xl font-semibold">Detalle del entreno</h1>
+      <h1 className="title-lg mb-4 px-1">Detalle del entreno</h1>
       <DetailPreview initial={k === "ramp" || k === "nochart" ? k : "z2"} />
     </AppShell>
   );

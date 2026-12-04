@@ -35,16 +35,16 @@ export function SessionReview({ session }: { session: PlannedSession }) {
   }, [session.id, text, attempt]);
 
   return (
-    <div className="rounded-[12px] bg-surface-2 px-3 py-2.5">
-      <p className="mb-1 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-label-2">
-        <Sparkles size={12} aria-hidden="true" /> Reseña del entreno
+    <div className="rounded-[20px] bg-surface-2 p-4">
+      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-label-2">
+        <Sparkles size={12} aria-hidden="true" /> Reseña · IA
       </p>
       {text ? (
-        <p className="text-sm text-label">{text}</p>
+        <p className="text-[15px] text-label">{text}</p>
       ) : error ? (
         <p className="text-sm text-label-2">
           {error}{" "}
-          <button type="button" className="font-medium text-accent cursor-pointer" onClick={() => { setError(null); setAttempt((n) => n + 1); }}>
+          <button type="button" className="min-h-11 cursor-pointer font-medium text-accent" onClick={() => { setError(null); setAttempt((n) => n + 1); }}>
             Reintentar
           </button>
         </p>

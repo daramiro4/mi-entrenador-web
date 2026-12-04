@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Check, Minus } from "lucide-react";
 import {
   markPlannedSessionDoneAction,
   postponePlannedSessionAction,
@@ -21,6 +22,10 @@ import { SendToGarminButton } from "./SendToGarminButton";
 import { SessionReview } from "./SessionReview";
 
 const GARMIN_SEND_TYPES = new Set(["quality", "z2"]);
+
+/** Acciones del día: secundarias (relleno gris + texto en acento). El primario de la vista es "Enviar a Garmin". */
+const SECONDARY_BTN =
+  "inline-flex min-h-11 cursor-pointer items-center rounded-full bg-fill px-[18px] text-[15px] font-medium text-accent disabled:pointer-events-none disabled:opacity-40";
 
 function activityStats(
   session: PlannedSession,
@@ -63,6 +68,29 @@ function hrZoneSummary(activity: ActivityRow | undefined): string | null {
   const zones = formatHrZoneMinutes(activity.hr_zone_seconds as unknown as HrZoneSeconds);
   if (zones.length === 0) return null;
   return zones.map((z) => `${z.zone} ${z.minutes}min`).join(" · ");
+}
+
+/** Las 3 cifras grandes del entreno hecho: minutos, TSS y vatios medios (pulso medio si no hubo potencia). */
+function bigFigures(session: PlannedSession, activity: ActivityRow | undefined): { label: string; value: string }[] {
+  if (!activity) return [];
+  const out: { label: string; value: string }[] = [];
+  if (activity.duration_minutes != null) out.push({ label: "minutos", value: String(Math.round(activity.duration_minutes)) });
+  const strength = activity.activity_type === "strength" ? loadBasedTss(activity) : null;
+  const tss = strength ? strength.tss : activity.tss;
+  if (tss != null) out.push({ label: "TSS", value: `${strength?.estimated ? "≈" : ""}${Math.round(tss)}` });
+  if (activity.avg_power != null) out.push({ label: "W media", value: String(Math.round(activity.avg_power)) });
+  else if (activity.avg_hr != null) out.push({ label: "ppm media", value: String(Math.round(activity.avg_hr)) });
+  return out;
+}
+
+/** Z1–Z5 con minutos para las barras (las vacías también, para comparar). null si no hay datos de pulso. */
+function hrZoneRows(activity: ActivityRow | undefined): { zone: string; minutes: number; pct: number; index: number }[] | null {
+  const z = activity?.hr_zone_seconds as unknown as HrZoneSeconds | null | undefined;
+  if (!z) return null;
+  const secs = [z.z1, z.z2, z.z3, z.z4, z.z5].map((v) => (typeof v === "number" ? v : 0));
+  if (secs.every((v) => v === 0)) return null;
+  const max = Math.max(...secs);
+  return secs.map((v, i) => ({ zone: `Z${i + 1}`, minutes: Math.round(v / 60), pct: (v / max) * 100, index: i }));
 }
 
 function formatExercise(row: StrengthSessionRow): string {
@@ -132,56 +160,77 @@ export function PlannedSessionActions({
         ? strengthSessions.filter((s) => s.activity_id === linkedActivity.id)
         : [];
 
+    const done = session.status === "done";
+    const figures = bigFigures(session, linkedActivity);
+    const zones = hrZoneRows(linkedActivity);
     return (
-      <div className={wrapperClass}>
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-paper">{isRampTest(session) ? RAMP_TEST_LABEL : SESSION_TYPE_LABEL[session.session_type]}</span>
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-fog">
+      <div className={`${wrapperClass} !space-y-3`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className={`flex items-center gap-1.5 text-[13px] font-semibold ${done ? "text-success" : "text-label-2"}`}>
+              {done ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : <Minus size={14} strokeWidth={3} aria-hidden="true" />}
               {PLANNED_SESSION_STATUS_LABEL[session.status]}
-            </span>
-            {canUndo ? (
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={() => runAction(() => undoPlannedSessionStatusAction(session.id))}
-                className="inline-flex min-h-11 items-center rounded-full bg-surface-2 px-4 text-sm font-medium text-label hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
-              >
-                Deshacer
-              </button>
-            ) : (
-              <span className="text-xs text-fog" title="El TSS ya se movió a otro día">
-                (TSS movido)
-              </span>
-            )}
+              <span className="font-normal text-label-2">· {formatDayLabel(session.date)}</span>
+            </p>
+            <p className="text-[17px] font-semibold tracking-[-0.02em]">{isRampTest(session) ? RAMP_TEST_LABEL : SESSION_TYPE_LABEL[session.session_type]}</p>
           </div>
+          {canUndo ? (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => runAction(() => undoPlannedSessionStatusAction(session.id))}
+              className={SECONDARY_BTN}
+            >
+              Deshacer
+            </button>
+          ) : (
+            <span className="text-xs text-label-2" title="El TSS ya se movió a otro día">
+              No se puede deshacer: el TSS se movió a otro día
+            </span>
+          )}
         </div>
-        {stats.length > 0 && (
-          <div className="flex gap-6">
-            {stats.map((stat) => (
-              <div key={stat.label}>
-                <p className="metric text-sm text-paper">{stat.value}</p>
-                <p className="text-xs text-label-2">{stat.label}</p>
+        {figures.length > 0 && (
+          <dl className="flex overflow-hidden rounded-[20px] bg-surface-2" aria-label="Resumen del entreno">
+            {figures.map((f, i) => (
+              <div key={f.label} className={`flex-1 px-2 py-3 text-center ${i > 0 ? "border-l border-separator" : ""}`}>
+                <dd className="text-[22px] font-bold leading-[1.1] tracking-[-0.025em] sm:text-[26px]">{f.value}</dd>
+                <dt className="mt-0.5 text-xs text-label-2">{f.label}</dt>
               </div>
             ))}
+          </dl>
+        )}
+        {stats.length > 0 && <p className="text-[13px] text-label-2">{stats.filter((st) => st.label !== "Duración").map((st) => `${st.label} ${st.value}`).join(" · ")}</p>}
+        {zones && (
+          <div className="rounded-[20px] bg-surface-2 p-4">
+            <p className="text-[15px] font-semibold">Pulso por zonas</p>
+            <ul className="mt-2.5 flex flex-col gap-2" aria-label={`Minutos por zona de pulso: ${hrZones}`}>
+              {zones.map((z) => (
+                <li key={z.zone} className="flex items-center gap-2.5 text-[13px]" aria-hidden="true">
+                  <span className="w-6 text-label-2">{z.zone}</span>
+                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-fill">
+                    <span className="block h-full rounded-full bg-accent" style={{ width: `${z.pct}%`, opacity: 0.45 + z.index * 0.13 }} />
+                  </span>
+                  <span className="w-14 text-right">{z.minutes} min</span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
-        {hrZones && <p className="text-xs text-fog">{hrZones}</p>}
         {session.status === "done" && linkedActivity && <SessionReview key={session.id} session={session} />}
-        {hrAdjustmentNote && <p className="text-xs text-ember">{hrAdjustmentNote}</p>}
+        {hrAdjustmentNote && <p className="text-[13px] text-warning">{hrAdjustmentNote}</p>}
         {exercises.length > 0 && (
           <ul className="space-y-1">
             {exercises.map((exercise) => (
-              <li key={exercise.id} className="text-xs text-paper">
+              <li key={exercise.id} className="text-[13px] text-label">
                 {formatExercise(exercise)}
               </li>
             ))}
           </ul>
         )}
         {session.session_type === "strength" && linkedActivity && exercises.length === 0 && (
-          <p className="text-xs text-fog">Sin ejercicios registrados para esta sesión.</p>
+          <p className="text-xs text-label-2">Sin ejercicios registrados para esta sesión.</p>
         )}
-        {error && <p className="text-xs text-fatiga">{error}</p>}
+        {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}
       </div>
     );
   }
@@ -198,7 +247,7 @@ export function PlannedSessionActions({
   if (session.session_type === "rest") {
     return (
       <div className={wrapperClass}>
-        <span className="text-sm text-paper">{SESSION_TYPE_LABEL.rest}</span>
+        <span className="text-[17px] font-semibold tracking-[-0.02em]">{SESSION_TYPE_LABEL.rest}</span>
         <p className="text-xs text-label-2">
           Con las piernas frescas: lo ideal es hacerlo tras un día de descanso o de Z2 suave y habiendo dormido bien.
         </p>
@@ -208,13 +257,13 @@ export function PlannedSessionActions({
               type="button"
               disabled={isPending}
               onClick={() => runAction(() => scheduleRampTestAction(session.id))}
-              className="inline-flex min-h-11 items-center rounded-full bg-surface-2 px-4 text-sm font-medium text-label hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+              className={SECONDARY_BTN}
             >
               Hacer test de rampa este día
             </button>
           </div>
         )}
-        {error && <p className="text-xs text-fatiga">{error}</p>}
+        {error && <p className="text-xs text-danger">{error}</p>}
       </div>
     );
   }
@@ -229,7 +278,7 @@ export function PlannedSessionActions({
 
   return (
     <div className={wrapperClass}>
-      {!embedded && <span className="text-sm text-paper">{isRampTest(session) ? RAMP_TEST_LABEL : SESSION_TYPE_LABEL[session.session_type]}</span>}
+      {!embedded && <span className="block text-[17px] font-semibold tracking-[-0.02em]">{isRampTest(session) ? RAMP_TEST_LABEL : SESSION_TYPE_LABEL[session.session_type]}</span>}
       {isPast && (
         <p className="text-xs text-label-2">
           Sin hacer ({formatDayLabel(session.date)}). Márcala hecha, sáltala o muévela a hoy u otro día.
@@ -246,7 +295,7 @@ export function PlannedSessionActions({
             type="button"
             disabled={isPending}
             onClick={() => runAction(() => markPlannedSessionDoneAction(session.id))}
-            className="inline-flex min-h-11 items-center rounded-full bg-surface-2 px-4 text-sm font-medium text-label hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+            className={SECONDARY_BTN}
           >
             Marcar hecha
           </button>
@@ -254,7 +303,7 @@ export function PlannedSessionActions({
             type="button"
             disabled={isPending}
             onClick={handleSkipClick}
-            className="inline-flex min-h-11 items-center rounded-full bg-surface-2 px-4 text-sm font-medium text-label hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+            className={SECONDARY_BTN}
           >
             Saltar
           </button>
@@ -262,7 +311,7 @@ export function PlannedSessionActions({
             type="button"
             disabled={isPending || moveTargets.length === 0}
             onClick={() => setMode("postponing")}
-            className="inline-flex min-h-11 items-center rounded-full bg-surface-2 px-4 text-sm font-medium text-label hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+            className={SECONDARY_BTN}
           >
             Mover
           </button>
@@ -271,7 +320,7 @@ export function PlannedSessionActions({
               type="button"
               disabled={isPending}
               onClick={() => runAction(() => scheduleRampTestAction(session.id))}
-              className="inline-flex min-h-11 items-center rounded-full bg-surface-2 px-4 text-sm font-medium text-label hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+              className={SECONDARY_BTN}
             >
               Hacer test de rampa
             </button>
@@ -281,7 +330,7 @@ export function PlannedSessionActions({
               type="button"
               disabled={isPending}
               onClick={() => runAction(() => revertRampTestAction(session.id))}
-              className="inline-flex min-h-11 items-center rounded-full bg-surface-2 px-4 text-sm font-medium text-label hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+              className={SECONDARY_BTN}
             >
               Quitar test de rampa
             </button>
@@ -291,7 +340,7 @@ export function PlannedSessionActions({
 
       {mode === "postponing" && (
         <div className="space-y-2">
-          <p className="text-xs text-fog">Mover a:</p>
+          <p className="text-xs text-label-2">Mover a:</p>
           <div className="flex flex-wrap gap-2">
             {moveTargets.map(({ date, swapWith }) => (
               <button
@@ -301,7 +350,7 @@ export function PlannedSessionActions({
                 onClick={() =>
                   runAction(() => postponePlannedSessionAction(session.id, date))
                 }
-                className="inline-flex min-h-11 flex-col items-center justify-center rounded-full bg-surface-2 px-4 text-sm font-medium text-label hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 cursor-pointer font-mono"
+                className={`${SECONDARY_BTN} flex-col justify-center`}
               >
                 <span>{date === today ? `Hoy · ${formatDayLabel(date)}` : formatDayLabel(date)}</span>
                 {swapWith && (
@@ -315,7 +364,7 @@ export function PlannedSessionActions({
               type="button"
               disabled={isPending}
               onClick={() => setMode("idle")}
-              className="inline-flex min-h-11 items-center rounded-full px-3 text-sm text-label-2 hover:text-label disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+              className="inline-flex min-h-11 cursor-pointer items-center rounded-full px-3 text-[15px] text-label-2 hover:text-label disabled:pointer-events-none disabled:opacity-40"
             >
               Cancelar
             </button>
@@ -330,7 +379,7 @@ export function PlannedSessionActions({
 
       {mode === "skipping" && (
         <div className="space-y-2">
-          <p className="text-xs text-fog">
+          <p className="text-xs text-label-2">
             TSS perdido: {session.planned_tss}
             {redistributeDates.length > 0 ? " — mover a:" : " — no hay días válidos para moverlo."}
           </p>
@@ -343,7 +392,7 @@ export function PlannedSessionActions({
                 onClick={() =>
                   runAction(() => skipPlannedSessionAction(session.id, date))
                 }
-                className="inline-flex min-h-11 items-center rounded-full bg-surface-2 px-4 text-sm font-medium text-label hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 cursor-pointer font-mono"
+                className={SECONDARY_BTN}
               >
                 {formatDayLabel(date)}
               </button>
@@ -352,7 +401,7 @@ export function PlannedSessionActions({
               type="button"
               disabled={isPending}
               onClick={() => runAction(() => skipPlannedSessionAction(session.id, null))}
-              className="inline-flex min-h-11 items-center rounded-full bg-surface-2 px-4 text-sm font-medium text-label hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+              className={SECONDARY_BTN}
             >
               Saltar sin redistribuir
             </button>
@@ -360,7 +409,7 @@ export function PlannedSessionActions({
               type="button"
               disabled={isPending}
               onClick={() => setMode("idle")}
-              className="inline-flex min-h-11 items-center rounded-full px-3 text-sm text-label-2 hover:text-label disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+              className="inline-flex min-h-11 cursor-pointer items-center rounded-full px-3 text-[15px] text-label-2 hover:text-label disabled:pointer-events-none disabled:opacity-40"
             >
               Cancelar
             </button>
@@ -368,7 +417,7 @@ export function PlannedSessionActions({
         </div>
       )}
 
-      {error && <p className="text-xs text-fatiga">{error}</p>}
+      {error && <p className="text-xs text-danger">{error}</p>}
     </div>
   );
 }

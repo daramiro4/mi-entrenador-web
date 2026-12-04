@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Check, ChevronDown, RefreshCw, Sparkles } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
+import { undoPlannedSessionStatusAction } from "@/app/dashboard/planned-session-actions";
 import { fetchActivitySeriesAction, generateActivityAnalysisAction, loadActivityDetailAction } from "@/app/dashboard/activity-detail-actions";
 import { analyze, type ActivityDetailData, type ActivitySeries, type SessionKind, type StoredAnalysis } from "@/lib/activity-analysis";
 import { getActivityTypeLabel } from "@/lib/labels";
@@ -61,10 +62,64 @@ export interface ActivityDetailViewProps {
   onRegenerate: () => void;
   onRetryAnalysis: () => void;
   onManage?: () => void;
+  /** Deshacer el "hecho" de la sesión enlazada (misma acción que el panel del día). */
+  onUndo?: () => void;
+  undoing?: boolean;
+  undoError?: string | null;
+}
+
+const STATUS_TEXT: Record<string, string> = { done: "Hecho", skipped: "Saltado", degraded: "Adaptado", planned: "Previsto", postponed: "Movido" };
+
+function BigFigures({ items }: { items: { label: string; value: string }[] }) {
+  if (items.length === 0) return null;
+  return (
+    <dl className="flex overflow-hidden rounded-[20px] bg-surface-2" aria-label="Resumen del entreno">
+      {items.map((it, i) => (
+        <div key={it.label} className={`flex-1 px-3 py-3.5 text-center ${i > 0 ? "border-l border-separator" : ""}`}>
+          <dd className="text-[26px] font-bold leading-[1.1] tracking-[-0.025em]">{it.value}</dd>
+          <dt className="mt-0.5 text-xs text-label-2">{it.label}</dt>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Pulso por zonas: siempre Z1–Z5 con sus minutos (también las vacías, para comparar entre salidas). */
+function HrZoneBars({ zones, avgHr, maxHr }: { zones: NonNullable<ReturnType<typeof analyze>["hrZones"]>; avgHr: number | null; maxHr: number | null }) {
+  const max = Math.max(...zones.map((z) => z.seconds), 1);
+  const summary = zones.map((z) => `Z${z.zone} ${Math.round(z.seconds / 60)} min`).join(", ");
+  return (
+    <section aria-labelledby="det-pulso" className="rounded-[20px] bg-surface-2 p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h3 id="det-pulso" className="whitespace-nowrap text-[17px]">Pulso por zonas</h3>
+        {(avgHr != null || maxHr != null) && (
+          <p className="text-[13px] text-label-2">
+            {avgHr != null && <>media {Math.round(avgHr)}</>}
+            {avgHr != null && maxHr != null && " · "}
+            {maxHr != null && <>máx {Math.round(maxHr)}</>} ppm
+          </p>
+        )}
+      </div>
+      <ul className="mt-3 flex flex-col gap-2" aria-label={`Minutos por zona de pulso: ${summary}`}>
+        {zones.map((z) => (
+          <li key={z.zone} className="flex items-center gap-2.5 text-[13px]" aria-hidden="true">
+            <span className="w-6 text-label-2">Z{z.zone}</span>
+            <span className="h-2 flex-1 overflow-hidden rounded-full bg-fill">
+              <span
+                className="block h-full rounded-full"
+                style={{ width: `${(z.seconds / max) * 100}%`, background: `color-mix(in srgb, var(--accent) ${40 + z.zone * 12}%, transparent)` }}
+              />
+            </span>
+            <span className="w-14 text-right">{Math.round(z.seconds / 60)} min</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 /** Contenido del globo: solo pinta (sin acceso a datos), para poder verlo con datos de ejemplo en /ui/preview. */
-export function ActivityDetailView({ data, series, seriesState, seriesError, onRetrySeries, analysis, analysisState, regenerating, onRegenerate, onRetryAnalysis, onManage }: ActivityDetailViewProps) {
+export function ActivityDetailView({ data, series, seriesState, seriesError, onRetrySeries, analysis, analysisState, regenerating, onRegenerate, onRetryAnalysis, onManage, onUndo, undoing = false, undoError = null }: ActivityDetailViewProps) {
   const merged = useMemo(() => ({ ...data, series }), [data, series]);
   const bundle = useMemo(() => analyze(merged), [merged]);
   const ctx = data.context;
@@ -73,66 +128,74 @@ export function ActivityDetailView({ data, series, seriesState, seriesError, onR
   const tiles = tilesFor(data, bundle.stats, bundle.decoupling);
   const showChartArea = data.activity.activityType !== "strength";
   const analysisLoading = analysis == null && analysisState !== "error";
+  const st = bundle.stats;
+  const statusText = data.session ? STATUS_TEXT[data.session.status] ?? data.session.status : "Fuera del plan";
+  const done = data.session?.status === "done";
+
+  // Las 3 cifras grandes: minutos, TSS y vatios medios (o pulso medio si no hubo potencia).
+  const figures: { label: string; value: string }[] = [];
+  if (st.durationMin != null) figures.push({ label: "minutos", value: String(Math.round(st.durationMin)) });
+  if (st.tss != null) figures.push({ label: "TSS", value: String(Math.round(st.tss)) });
+  if (st.avgPower != null) figures.push({ label: "W media", value: String(Math.round(st.avgPower)) });
+  else if (st.avgHr != null) figures.push({ label: "ppm media", value: String(Math.round(st.avgHr)) });
+
+  const hasBar = !!onManage || (!!onUndo && done);
+  const hasDetails = tiles.length > 0 || bundle.powerZones || (bundle.band && ctx.z2Band) || bundle.curve.length > 1 || bundle.points.length > 0;
 
   return (
-    <div className="flex flex-col gap-5 pb-2">
-      <header>
-        <p className="font-mono text-[11px] uppercase tracking-wider text-label-2">{longDate(data.activity.date)}</p>
-        <h2 className="mt-1 flex flex-wrap items-center gap-2 text-2xl leading-tight">
-          {data.activity.name ?? sport}
-          <span className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${isRamp ? "border-ember text-ember" : "border-separator text-label-2"}`}>
-            {KIND_LABEL[ctx.kind]}
-          </span>
-        </h2>
-        {ctx.planned && ctx.plannedTss != null && bundle.stats.tss != null && (
+    <div className="flex flex-col gap-3 pb-2">
+      <header className="px-1">
+        <p className="text-[13px] font-semibold text-label-2 first-letter:uppercase">{longDate(data.activity.date)}</p>
+        <p className={`mt-1 flex items-center gap-1.5 text-[13px] font-semibold ${done ? "text-success" : "text-label-2"}`}>
+          {done && <Check size={14} strokeWidth={3} aria-hidden="true" />}
+          {statusText}
+          <span className="font-normal text-label-2">· {KIND_LABEL[ctx.kind]}</span>
+        </p>
+        <h2 className="mt-0.5 text-[28px] leading-[1.1] tracking-[-0.03em] sm:text-[34px]">{data.activity.name ?? sport}</h2>
+        {ctx.planned && ctx.plannedTss != null && st.tss != null && (
           <p className="mt-1 text-sm text-label-2">
-            Planificado: {Math.round(ctx.plannedTss)} TSS · Hecho: {Math.round(bundle.stats.tss)} TSS ({Math.round((bundle.stats.tss / ctx.plannedTss) * 100)} %)
+            Planificado {Math.round(ctx.plannedTss)} TSS · hecho {Math.round(st.tss)} TSS ({Math.round((st.tss / ctx.plannedTss) * 100)} %)
           </p>
         )}
       </header>
 
-      {tiles.length > 0 && (
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {tiles.map((t) => (
-            <div key={t.label} className="rounded-[12px] bg-surface-2 px-3 py-2.5" title={t.hint}>
-              <dt className="font-mono text-[10px] uppercase tracking-wider text-label-2">{t.label}</dt>
-              <dd className="mt-0.5 font-mono text-lg text-label">{t.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      <BigFigures items={figures} />
 
       {showChartArea && (
-        <section aria-label="Gráfica del entreno">
-          <h3 className="mb-2 font-mono text-[11px] uppercase tracking-wider text-label-2">
-            Potencia y pulso
-            {series?.power && series?.hr && (
-              <span className="ml-3 normal-case tracking-normal">
-                <span className="text-accent">● vatios</span> <span className="ml-2 text-volt">● pulso</span>
-                {ctx.z2Band && <span className="ml-2 text-label-2">▮ banda prescrita {ctx.z2Band.low}-{ctx.z2Band.high} W</span>}
-              </span>
-            )}
-          </h3>
+        <section aria-labelledby="det-potencia" className="rounded-[20px] bg-surface-2 px-4 pb-3 pt-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <h3 id="det-potencia" className="whitespace-nowrap text-[17px]">{series?.power || !series ? "Potencia" : "Pulso"}</h3>
+            <p className="text-[13px] text-label-2">
+              {st.avgPower != null ? `media ${Math.round(st.avgPower)} W` : ""}
+              {ctx.z2Band && series?.power ? ` · objetivo ${ctx.z2Band.low}–${ctx.z2Band.high} W` : ""}
+            </p>
+          </div>
           {series ? (
             <TimeSeriesChart series={series} band={ctx.z2Band} />
           ) : seriesState === "loading" ? (
-            <p className="rounded-[12px] bg-surface-2 px-3 py-6 text-center text-sm text-label-2" role="status">Descargando la gráfica desde Garmin…</p>
+            <p className="py-6 text-center text-sm text-label-2" role="status">Descargando la gráfica desde Garmin…</p>
           ) : seriesState === "error" ? (
-            <p className="rounded-[12px] bg-surface-2 px-3 py-4 text-sm text-label-2">
+            <p className="py-4 text-sm text-label-2">
               {seriesError ?? "No se pudo descargar la gráfica."}{" "}
-              <button type="button" className="cursor-pointer font-medium text-accent" onClick={onRetrySeries}>
+              <button type="button" className="min-h-11 cursor-pointer font-medium text-accent" onClick={onRetrySeries}>
                 Reintentar
               </button>
             </p>
           ) : (
-            <p className="rounded-[12px] bg-surface-2 px-3 py-4 text-sm text-label-2">Esta actividad no tiene gráfica de potencia ni de pulso.</p>
+            <p className="py-4 text-sm text-label-2">Esta actividad no tiene gráfica de potencia ni de pulso.</p>
+          )}
+          {series?.power && series?.hr && (
+            <p className="mt-1 text-xs text-label-2">
+              <span className="font-semibold text-accent">—</span> vatios · <span className="font-semibold" style={{ color: "var(--m-rhr)" }}>—</span> pulso
+              {ctx.z2Band && " · banda sombreada: zona objetivo"}
+            </p>
           )}
         </section>
       )}
 
       {isRamp && bundle.rampSteps.length > 0 && (
-        <section aria-label="Escalones del test de rampa">
-          <h3 className="mb-2 font-mono text-[11px] uppercase tracking-wider text-label-2">Escalones de la rampa (vatios medios por minuto)</h3>
+        <section aria-labelledby="det-rampa" className="rounded-[20px] bg-surface-2 p-4">
+          <h3 id="det-rampa" className="mb-2 text-[17px]">Escalones de la rampa</h3>
           <RampStepsChart steps={bundle.rampSteps} />
           {ctx.rampBestMinute != null && ctx.rampFtp != null && (
             <p className="mt-1 text-xs text-label-2">Tu mejor minuto fue de {ctx.rampBestMinute} W; el 75 % de esa marca es tu FTP de {ctx.rampFtp} W.</p>
@@ -140,90 +203,118 @@ export function ActivityDetailView({ data, series, seriesState, seriesError, onR
         </section>
       )}
 
-      {(bundle.powerZones || bundle.hrZones) && (
-        <section aria-label="Tiempo por zonas" className="grid gap-5 sm:grid-cols-2">
-          {bundle.powerZones && (
-            <ZoneBars
-              zones={bundle.powerZones}
-              title="Zonas de potencia"
-              note={bundle.powerZonesSource === "series" && ctx.ftp != null ? `Según tu FTP de ${ctx.ftp} W.` : "Según las zonas de Garmin."}
-            />
-          )}
-          {bundle.hrZones && <ZoneBars zones={bundle.hrZones} title="Zonas de pulso" />}
-        </section>
-      )}
+      {bundle.hrZones && <HrZoneBars zones={bundle.hrZones} avgHr={st.avgHr} maxHr={st.maxHr} />}
 
-      {bundle.band && ctx.z2Band && (
-        <section aria-label="Cumplimiento de la banda">
-          <h3 className="mb-2 font-mono text-[11px] uppercase tracking-wider text-label-2">Banda de zona 2 prescrita ({ctx.z2Band.low}-{ctx.z2Band.high} W)</h3>
-          <div className="flex h-3 overflow-hidden rounded-full bg-fill" aria-hidden="true">
-            <span className="bg-label/30" style={{ width: `${bundle.band.below}%` }} />
-            <span className="bg-volt" style={{ width: `${bundle.band.inside}%` }} />
-            <span className="bg-accent" style={{ width: `${bundle.band.above}%` }} />
-          </div>
-          <p className="mt-1.5 text-xs text-label-2">
-            Por debajo {Math.round(bundle.band.below)} % · <span className="text-label">dentro {Math.round(bundle.band.inside)} %</span> · por encima {Math.round(bundle.band.above)} %
-          </p>
-        </section>
-      )}
-
-      {bundle.curve.length > 1 && (
-        <section aria-label="Curva de potencia">
-          <h3 className="mb-2 font-mono text-[11px] uppercase tracking-wider text-label-2">Mejor potencia media por duración</h3>
-          <PowerCurveChart curve={bundle.curve} />
-        </section>
-      )}
-
-      <section aria-label="Qué aporta esta sesión" className="flex flex-col gap-2">
-        <h3 className="font-mono text-[11px] uppercase tracking-wider text-label-2">Qué aporta a tu plan</h3>
-        {bundle.points.map((p) => (
-          <div key={p.title} className="rounded-[12px] bg-surface-2 px-3 py-2.5">
-            <p className="text-sm font-semibold text-label">{p.title}</p>
-            <p className="mt-0.5 text-sm text-label-2">{p.body}</p>
-          </div>
-        ))}
-      </section>
-
-      <section aria-label="Análisis del entreno" className="rounded-[12px] border border-separator px-3 py-3">
-        <p className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-label-2">
-          <Sparkles size={12} aria-hidden="true" /> Análisis de tu entrenador
-        </p>
+      <section aria-labelledby="det-resena" className="rounded-[20px] bg-surface-2 p-4">
+        <h3 id="det-resena" className="flex items-center gap-1.5 text-xs font-semibold text-label-2">
+          <Sparkles size={12} aria-hidden="true" /> Reseña · IA
+        </h3>
         {analysis ? (
           <>
-            <div className="space-y-2 text-sm text-label">
+            <div className="mt-1.5 space-y-2 text-[15px] text-label">
               {analysis.text.split(/\n{2,}/).map((para, i) => (
                 <p key={i}>{para}</p>
               ))}
             </div>
-            <div className="mt-2 flex items-center justify-between gap-3">
+            <div className="mt-1 flex items-center justify-between gap-3">
               {analysis.source === "fallback" ? <span className="text-xs text-label-2">Resumen básico: la IA no está disponible ahora.</span> : <span />}
-              <button type="button" onClick={onRegenerate} disabled={regenerating} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-xs font-medium text-accent disabled:opacity-50" aria-label="Volver a generar el análisis">
+              <button type="button" onClick={onRegenerate} disabled={regenerating} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-[13px] font-medium text-accent disabled:opacity-50" aria-label="Volver a generar la reseña">
                 <RefreshCw size={13} aria-hidden="true" className={regenerating ? "animate-spin" : ""} /> {regenerating ? "Regenerando…" : "Regenerar"}
               </button>
             </div>
           </>
         ) : analysisState === "error" ? (
-          <p className="text-sm text-label-2">
-            No se pudo generar el análisis ahora mismo.{" "}
-            <button type="button" className="cursor-pointer font-medium text-accent" onClick={onRetryAnalysis}>
+          <p className="mt-1.5 text-sm text-label-2">
+            No se pudo generar la reseña ahora mismo.{" "}
+            <button type="button" className="min-h-11 cursor-pointer font-medium text-accent" onClick={onRetryAnalysis}>
               Reintentar
             </button>
           </p>
         ) : (
-          <p className="text-sm text-label-2" role="status">{analysisLoading ? "Analizando tu entreno…" : ""}</p>
+          <p className="mt-1.5 text-sm text-label-2" role="status">{analysisLoading ? "Analizando tu entreno…" : ""}</p>
         )}
       </section>
 
-      {onManage && (
-        <div className="flex justify-end">
-          <Button type="button" variant="secondary" onClick={onManage}>Gestionar la sesión</Button>
+      {hasDetails && (
+        <details className="group rounded-[20px] bg-surface-2 px-4">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-[15px] font-medium text-accent [&::-webkit-details-marker]:hidden">
+            Más datos del entreno
+            <ChevronDown size={16} aria-hidden="true" className="transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="flex flex-col gap-5 pb-4">
+            {tiles.length > 0 && (
+              <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {tiles.map((t) => (
+                  <div key={t.label} className="rounded-[14px] bg-fill px-3 py-2.5" title={t.hint}>
+                    <dt className="text-[11px] text-label-2">{t.label}</dt>
+                    <dd className="mt-0.5 text-lg font-semibold text-label">{t.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {bundle.powerZones && (
+              <ZoneBars
+                zones={bundle.powerZones}
+                title="Zonas de potencia"
+                note={bundle.powerZonesSource === "series" && ctx.ftp != null ? `Según tu FTP de ${ctx.ftp} W.` : "Según las zonas de Garmin."}
+              />
+            )}
+            {bundle.band && ctx.z2Band && (
+              <section aria-label="Cumplimiento de la banda">
+                <h3 className="mb-2 text-[13px] font-semibold text-label-2">Banda de zona 2 prescrita ({ctx.z2Band.low}-{ctx.z2Band.high} W)</h3>
+                <div className="flex h-3 overflow-hidden rounded-full bg-fill" aria-hidden="true">
+                  <span className="bg-label-2/40" style={{ width: `${bundle.band.below}%` }} />
+                  <span className="bg-accent" style={{ width: `${bundle.band.inside}%` }} />
+                  <span className="bg-warning-fill" style={{ width: `${bundle.band.above}%` }} />
+                </div>
+                <p className="mt-1.5 text-xs text-label-2">
+                  Por debajo {Math.round(bundle.band.below)} % · <span className="text-label">dentro {Math.round(bundle.band.inside)} %</span> · por encima {Math.round(bundle.band.above)} %
+                </p>
+              </section>
+            )}
+            {bundle.curve.length > 1 && (
+              <section aria-label="Curva de potencia">
+                <h3 className="mb-2 text-[13px] font-semibold text-label-2">Mejor potencia media por duración</h3>
+                <PowerCurveChart curve={bundle.curve} />
+              </section>
+            )}
+            {bundle.points.length > 0 && (
+              <section aria-label="Qué aporta esta sesión" className="flex flex-col gap-2">
+                <h3 className="text-[13px] font-semibold text-label-2">Qué aporta a tu plan</h3>
+                {bundle.points.map((p) => (
+                  <div key={p.title} className="rounded-[14px] bg-fill px-3 py-2.5">
+                    <p className="text-sm font-semibold text-label">{p.title}</p>
+                    <p className="mt-0.5 text-sm text-label-2">{p.body}</p>
+                  </div>
+                ))}
+              </section>
+            )}
+          </div>
+        </details>
+      )}
+
+      {hasBar && (
+        <div className="glass-bar sticky bottom-0 z-10 -mx-4 mt-2 flex flex-wrap items-center gap-3 rounded-[24px] px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+12px)] sm:-mx-2 sm:px-3 sm:pb-3">
+          {onManage && (
+            <Button type="button" className="flex-1" onClick={onManage}>
+              Gestionar
+            </Button>
+          )}
+          {onUndo && done && (
+            <Button type="button" variant="secondary" disabled={undoing} onClick={onUndo} className={onManage ? "" : "flex-1"}>
+              {undoing ? "Deshaciendo…" : "Deshacer"}
+            </Button>
+          )}
+          {undoError && <p className="w-full text-sm text-danger" role="alert">{undoError}</p>}
         </div>
       )}
     </div>
   );
 }
 
-function DetailBody({ activityId, onManage }: { activityId: number; onManage?: () => void }) {
+function DetailBody({ activityId, onManage, onClose }: { activityId: number; onManage?: () => void; onClose: () => void }) {
+  const [undoing, startUndo] = useTransition();
+  const [undoError, setUndoError] = useState<string | null>(null);
   const [data, setData] = useState<ActivityDetailData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [series, setSeries] = useState<ActivitySeries | null>(null);
@@ -343,6 +434,21 @@ function DetailBody({ activityId, onManage }: { activityId: number; onManage?: (
         setAnalysisAttempt((n) => n + 1);
       }}
       onManage={onManage}
+      onUndo={
+        data.session
+          ? () => {
+              const id = data.session!.id;
+              setUndoError(null);
+              startUndo(async () => {
+                const r = await undoPlannedSessionStatusAction(id);
+                if (r.ok) onClose();
+                else setUndoError(r.error);
+              });
+            }
+          : undefined
+      }
+      undoing={undoing}
+      undoError={undoError}
     />
   );
 }
@@ -351,7 +457,7 @@ function DetailBody({ activityId, onManage }: { activityId: number; onManage?: (
 export function ActivityDetailSheet({ activityId, onClose, onManage }: { activityId: number | null; onClose: () => void; onManage?: () => void }) {
   return (
     <Sheet open={activityId != null} onClose={onClose} label="Detalle del entreno">
-      {activityId != null && <DetailBody key={activityId} activityId={activityId} onManage={onManage} />}
+      {activityId != null && <DetailBody key={activityId} activityId={activityId} onManage={onManage} onClose={onClose} />}
     </Sheet>
   );
 }
