@@ -11,12 +11,14 @@ import {
   previewPlannedSessionForGarmin,
   sendPlannedSessionAsSpinning,
   sendPlannedSessionToGarmin,
+  type GarminSendOptions,
   type PreviewGarminResult,
   type SendToGarminResult,
 } from "@/lib/garmin";
 
 export async function previewPlannedSessionToGarminAction(
-  plannedSessionId: string
+  plannedSessionId: string,
+  options: GarminSendOptions = {}
 ): Promise<PreviewGarminResult> {
   const supabase = await createClient();
   const {
@@ -41,11 +43,12 @@ export async function previewPlannedSessionToGarminAction(
     garmin: season?.notes?.garmin_ftp_watts ?? null,
     hrDiscountPct: season?.notes?.hr_discount_pct ?? 0,
     maxRideMinutes: resolveMaxRideMinutes(season?.notes),
-  });
+  }, { lapStart: options.lapStart === true });
 }
 
 export async function sendPlannedSessionToGarminAction(
-  plannedSessionId: string
+  plannedSessionId: string,
+  options: GarminSendOptions = {}
 ): Promise<SendToGarminResult> {
   const supabase = await createClient();
   const {
@@ -70,7 +73,7 @@ export async function sendPlannedSessionToGarminAction(
     garmin: season?.notes?.garmin_ftp_watts ?? null,
     hrDiscountPct: season?.notes?.hr_discount_pct ?? 0,
     maxRideMinutes: resolveMaxRideMinutes(season?.notes),
-  });
+  }, { lapStart: options.lapStart === true });
 }
 
 /** Vista previa de la sesión de hoy en spinning por pulso (lib/spinning.ts). */

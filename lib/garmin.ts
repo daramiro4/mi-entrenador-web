@@ -18,6 +18,8 @@ export interface GarminWorkoutStepPreview {
   target_high_watts?: number;
   /** Solo en los entrenos por pulso (bici extra, spinning): número de zona de pulso de Garmin (1-5). */
   target_hr_zone?: number;
+  /** Paso sin duración que termina al pulsar Lap (calidad en carretera, `lap_start`). `duration_minutes` es 0. */
+  until_lap?: boolean;
 }
 
 export interface GarminWorkoutPreview {
@@ -40,6 +42,16 @@ export interface GarminPreviewContext {
   reacclimatization_discount_pct: number;
   /** Descuento por pulso aplicado, en % (8 = -8 %); 0 si no se aplicó. */
   hr_discount_pct: number;
+  /** Se puede enviar en versión carretera (cada serie empieza al pulsar Lap): calidad que no es el test de rampa. */
+  lap_start_available: boolean;
+  /** Esta vista previa es la versión carretera. */
+  lap_start: boolean;
+}
+
+/** Opciones de envío elegidas en la vista previa. */
+export interface GarminSendOptions {
+  /** Calidad en carretera: cada serie empieza al pulsar Lap (se ignora fuera de la calidad o en el test de rampa). */
+  lapStart?: boolean;
 }
 
 export interface PreviewGarminResult {
@@ -66,7 +78,7 @@ export interface FtpContext {
   maxRideMinutes?: number;
 }
 
-function buildGarminPayload(session: PlannedSession, ftp: FtpContext): GarminPayloadResult {
+function buildGarminPayload(session: PlannedSession, ftp: FtpContext, options: GarminSendOptions = {}): GarminPayloadResult {
   if (!GARMIN_SUPPORTED_SESSION_TYPES.has(session.session_type)) {
     return { ok: false, error: "Este tipo de sesión no se puede enviar a Garmin." };
   }
@@ -89,6 +101,8 @@ function buildGarminPayload(session: PlannedSession, ftp: FtpContext): GarminPay
 
   // El test de rampa es calidad sin TSS a propósito: el servicio construye la rampa a partir del FTP.
   const rampTest = isRampTest(session);
+  const lapStartAvailable = session.session_type === "quality" && !rampTest;
+  const lapStart = lapStartAvailable && options.lapStart === true;
 
   if (!rampTest && session.planned_tss == null && durationMinutes == null) {
     return { ok: false, error: "La sesión no tiene un TSS planificado." };
@@ -134,6 +148,8 @@ function buildGarminPayload(session: PlannedSession, ftp: FtpContext): GarminPay
       ftp_source: base.source,
       reacclimatization_discount_pct: reaclimatization,
       hr_discount_pct: hrApplied ? ftp.hrDiscountPct : 0,
+      lap_start_available: lapStartAvailable,
+      lap_start: lapStart,
     },
     payload: {
       date: session.date,
@@ -144,6 +160,7 @@ function buildGarminPayload(session: PlannedSession, ftp: FtpContext): GarminPay
         : cappedPlannedTss != null
           ? { planned_tss: cappedPlannedTss }
           : { duration_minutes: durationMinutes }),
+      ...(lapStart ? { lap_start: true } : {}),
     },
   };
 }
@@ -211,9 +228,10 @@ async function sendGarminPayload(payload: Record<string, unknown>): Promise<Send
 
 export async function previewPlannedSessionForGarmin(
   session: PlannedSession,
-  ftp: FtpContext
+  ftp: FtpContext,
+  options: GarminSendOptions = {}
 ): Promise<PreviewGarminResult> {
-  const built = buildGarminPayload(session, ftp);
+  const built = buildGarminPayload(session, ftp, options);
   if (!built.ok) return { ok: false, error: built.error, preview: null };
   const result = await previewGarminPayload(built.payload);
   return { ...result, context: built.context };
@@ -221,9 +239,10 @@ export async function previewPlannedSessionForGarmin(
 
 export async function sendPlannedSessionToGarmin(
   session: PlannedSession,
-  ftp: FtpContext
+  ftp: FtpContext,
+  options: GarminSendOptions = {}
 ): Promise<SendToGarminResult> {
-  const built = buildGarminPayload(session, ftp);
+  const built = buildGarminPayload(session, ftp, options);
   if (!built.ok) return { ok: false, error: built.error };
   return sendGarminPayload(built.payload);
 }

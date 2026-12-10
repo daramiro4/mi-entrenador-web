@@ -11,6 +11,8 @@ const ctx = (over: Partial<GarminPreviewContext> = {}): GarminPreviewContext => 
   ftp_source: "measured",
   reacclimatization_discount_pct: 0,
   hr_discount_pct: 0,
+  lap_start_available: true,
+  lap_start: false,
   ...over,
 });
 
@@ -84,5 +86,28 @@ describe("formatStepMinutes", () => {
     expect(formatStepMinutes(2)).toBe("2 min");
     expect(formatStepMinutes(3.5)).toBe("3,5 min");
     expect(formatStepMinutes(22)).toBe("22 min");
+  });
+});
+
+describe("calidad en carretera (lap_start)", () => {
+  it("la espera hasta Lap no suma tiempo ni cambia la potencia media", () => {
+    const steps = [
+      { label: "Calentamiento", duration_minutes: 10 },
+      { label: "Intervalo x5", duration_minutes: 2, target_low_watts: 226, target_high_watts: 258 },
+      { label: "Recuperación x5", duration_minutes: 3, target_low_watts: 108, target_high_watts: 129 },
+    ];
+    const plain = describePreviewDetail({ workout_name: "C", estimated_duration_minutes: 35, steps }, ctx({ ftp_watts: 215 }));
+    const road = describePreviewDetail(
+      {
+        workout_name: "C",
+        estimated_duration_minutes: 35,
+        steps: [steps[0], { label: "Hasta pulsar Lap x5", duration_minutes: 0, until_lap: true, target_low_watts: 108, target_high_watts: 129 }, ...steps.slice(1)],
+      },
+      ctx({ ftp_watts: 215, lap_start: true })
+    );
+    expect(road.blocks[1]).toMatchObject({ label: "Hasta pulsar Lap", reps: 5, minutes: 0, untilLap: true });
+    expect(road.totalMinutes).toBe(plain.totalMinutes);
+    expect(road.avgWatts).toBe(plain.avgWatts);
+    expect(road.estimatedTss).toBe(plain.estimatedTss);
   });
 });

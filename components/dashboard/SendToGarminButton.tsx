@@ -38,28 +38,33 @@ export function SendToGarminButton({
   const [preview, setPreview] = useState<GarminWorkoutPreview | null>(null);
   const [context, setContext] = useState<GarminPreviewContext | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Calidad en carretera: cada serie empieza al pulsar Lap (se elige en la vista previa).
+  const [lapStart, setLapStart] = useState(false);
 
   // Portal a <body>: el globo no puede quedar tapado por el contexto de apilamiento de la celda del día.
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
 
-  const handlePreviewClick = () => {
+  const loadPreview = (withLap: boolean) => {
     setError(null);
     startTransition(async () => {
-      const outcome = await previewPlannedSessionToGarminAction(plannedSessionId);
+      const outcome = await previewPlannedSessionToGarminAction(plannedSessionId, { lapStart: withLap });
       if (!outcome.ok || !outcome.preview) {
         setError(outcome.error);
         return;
       }
       setPreview(outcome.preview);
       setContext(outcome.context ?? null);
+      setLapStart(withLap);
       setMode("previewing");
     });
   };
 
+  const handlePreviewClick = () => loadPreview(false);
+
   const handleConfirm = () => {
     setError(null);
     startTransition(async () => {
-      const outcome = await sendPlannedSessionToGarminAction(plannedSessionId);
+      const outcome = await sendPlannedSessionToGarminAction(plannedSessionId, { lapStart });
       if (!outcome.ok) {
         setError(outcome.error);
         return;
@@ -72,6 +77,7 @@ export function SendToGarminButton({
     setPreview(null);
     setContext(null);
     setError(null);
+    setLapStart(false);
     setMode("idle");
   };
 
@@ -109,6 +115,23 @@ export function SendToGarminButton({
               onClick={(e) => e.stopPropagation()}
               className="max-h-[88dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-[28px] bg-surface p-5 text-left shadow-[0_12px_40px_rgba(0,0,0,0.18)]"
             >
+              {context?.lap_start_available && (
+                <label className="flex items-start gap-3 rounded-[14px] bg-surface-2 px-3 py-2.5 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-5 accent-[var(--accent)]"
+                    checked={lapStart}
+                    disabled={isPending}
+                    onChange={(e) => loadPreview(e.target.checked)}
+                  />
+                  <span>
+                    <span className="text-label">En carretera: cada serie empieza al pulsar Lap</span>
+                    <span className="block text-xs text-label-2">
+                      Antes de cada serie ruedas suave hasta que pulses Lap en el Edge, cuando el terreno lo permita.
+                    </span>
+                  </span>
+                </label>
+              )}
               <PreviewBody preview={preview} context={context} />
               {error && <p className="text-sm text-danger">{error}</p>}
               <div className="flex flex-wrap gap-2 pt-1 pb-[env(safe-area-inset-bottom)]">
@@ -155,7 +178,11 @@ export function PreviewBody({ preview, context }: { preview: GarminWorkoutPrevie
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <Stat label="Duración" value={`${preview.estimated_duration_minutes} min`} />
+        <Stat
+          label="Duración"
+          value={`${context?.lap_start ? "≈ " : ""}${preview.estimated_duration_minutes} min`}
+          hint={context?.lap_start ? "más las esperas hasta Lap" : undefined}
+        />
         {detail.avgWatts != null && <Stat label="Potencia media" value={`≈ ${detail.avgWatts} W`} />}
         {detail.estimatedTss != null && (
           <Stat
@@ -189,7 +216,13 @@ export function PreviewBody({ preview, context }: { preview: GarminWorkoutPrevie
               <p>
                 <span className="text-label">{block.label}</span>{" "}
                 <span className="font-mono text-label-2">
-                  {block.reps > 1 ? `${block.reps} × ${formatStepMinutes(block.minutesEach)}` : formatStepMinutes(block.minutes)}
+                  {block.untilLap
+                    ? block.reps > 1
+                      ? `${block.reps} veces`
+                      : ""
+                    : block.reps > 1
+                      ? `${block.reps} × ${formatStepMinutes(block.minutesEach)}`
+                      : formatStepMinutes(block.minutes)}
                 </span>
               </p>
               {block.wattsLow != null && (

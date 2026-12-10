@@ -12,6 +12,8 @@ export interface PreviewBlock {
   wattsHigh: number | null;
   pctLow: number | null;
   pctHigh: number | null;
+  /** Espera sin duración hasta pulsar Lap (calidad en carretera): no suma tiempo ni TSS. */
+  untilLap: boolean;
 }
 
 export interface PreviewDetail {
@@ -59,6 +61,7 @@ export function describePreviewDetail(preview: GarminWorkoutPreview, context: Ga
       wattsHigh: high,
       pctLow: ftp && low != null ? Math.round((low / ftp) * 100) : null,
       pctHigh: ftp && high != null ? Math.round((high / ftp) * 100) : null,
+      untilLap: step.until_lap === true,
     };
   });
 

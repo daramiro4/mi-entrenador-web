@@ -17,6 +17,8 @@ const z2Context: GarminPreviewContext = {
   ftp_source: "measured",
   reacclimatization_discount_pct: -0.15,
   hr_discount_pct: 8,
+  lap_start_available: false,
+  lap_start: false,
 };
 
 const quality: GarminWorkoutPreview = {
@@ -38,6 +40,29 @@ const qualityContext: GarminPreviewContext = {
   ftp_source: "provisional",
   reacclimatization_discount_pct: 0,
   hr_discount_pct: 0,
+  lap_start_available: true,
+  lap_start: false,
+};
+
+// Resumen real del bot: summarize_workout(build_cycling_workout("quality", 215, ..., planned_tss=60, lap_start=True)).
+const road: GarminWorkoutPreview = {
+  workout_name: "Calidad carretera 2026-12-10",
+  estimated_duration_minutes: 45,
+  steps: [
+    { label: "Calentamiento", duration_minutes: 10 },
+    { label: "Hasta pulsar Lap x5", duration_minutes: 0, until_lap: true, target_low_watts: 108, target_high_watts: 129 },
+    { label: "Intervalo x5", duration_minutes: 2, target_low_watts: 226, target_high_watts: 258 },
+    { label: "Recuperación x5", duration_minutes: 3, target_low_watts: 108, target_high_watts: 129 },
+    { label: "Enfriamiento", duration_minutes: 10 },
+  ],
+};
+const roadContext: GarminPreviewContext = {
+  ...qualityContext,
+  date: "2026-12-10",
+  planned_tss: 60,
+  ftp_watts: 215,
+  ftp_source: "measured",
+  lap_start: true,
 };
 
 /** Ejemplo de la vista previa de "Enviar a Garmin" con datos de muestra (la real necesita sesión y el servicio de Garmin). */
@@ -51,6 +76,9 @@ export default function PreviewEnvioGarmin() {
         </div>
         <div className="data-surface w-full max-w-md space-y-4 p-4 text-left">
           <PreviewBody preview={quality} context={qualityContext} />
+        </div>
+        <div className="data-surface w-full max-w-md space-y-4 p-4 text-left">
+          <PreviewBody preview={road} context={roadContext} />
         </div>
       </div>
     </AppShell>
