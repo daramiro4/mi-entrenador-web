@@ -24,6 +24,9 @@
   --color-label-2: var(--label-2);
   --color-separator: var(--separator);
   --color-fill: var(--fill);
+  --color-sheet: var(--sheet);
+  --color-sheet-row: var(--sheet-row);
+  --color-tint: var(--tint);
   --color-accent: var(--accent-text);
   --color-accent-fill: var(--accent-fill);
   --color-on-accent: var(--on-accent);

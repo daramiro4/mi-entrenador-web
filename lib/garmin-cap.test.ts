@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { previewPlannedSessionForGarmin } from "./garmin";
 import type { PlannedSession } from "./types";
+import type { GarminModality } from "./garmin-modality";
 
 function session(overrides: Partial<PlannedSession>): PlannedSession {
   return {
@@ -22,57 +23,92 @@ function session(overrides: Partial<PlannedSession>): PlannedSession {
 
 const ftp = { measured: null, provisional: 208, garmin: null, hrDiscountPct: 0 };
 
-async function sentBody(s: PlannedSession, maxRideMinutes?: number) {
+async function sentBody(s: PlannedSession, modality: GarminModality = "rodillo", maxRideMinutes?: number) {
   process.env.GARMIN_SEND_SERVICE_URL = "http://garmin.test";
   process.env.GARMIN_SEND_SECRET = "x";
   const fetchMock = vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ ok: true, preview: { workout_name: "Z2", estimated_duration_minutes: 60, steps: [] } }),
+    json: async () => ({ ok: true, preview: { workout_name: "Z2", estimated_duration_minutes: 60, steps: [], chips: [], warnings: [] } }),
   });
   vi.stubGlobal("fetch", fetchMock);
-  const result = await previewPlannedSessionForGarmin(s, { ...ftp, maxRideMinutes });
+  const result = await previewPlannedSessionForGarmin(s, { ...ftp, maxRideMinutes }, modality);
   vi.unstubAllGlobals();
-  return { body: JSON.parse(fetchMock.mock.calls[0][1].body), result };
+  return { body: fetchMock.mock.calls[0]?.[1] ? JSON.parse(fetchMock.mock.calls[0][1].body) : null, result };
 }
 
-describe("tope de duración al enviar una Z2 a Garmin", () => {
-  it("una Z2 de 60 TSS (~73 min) se envía como 60 min fijos, sin TSS", async () => {
+describe("cuerpo del envío por modalidad", () => {
+  it("una Z2 va entera con su TSS: el tope del rodillo lo aplica el servicio (max_minutes)", async () => {
     const { body, result } = await sentBody(session({ planned_tss: 60 }));
-    expect(body.duration_minutes).toBe(60);
-    expect(body.planned_tss).toBeUndefined();
-    expect(result.context?.duration_minutes).toBe(60);
-  });
-
-  it("una Z2 que ya cabe se envía tal cual por TSS", async () => {
-    const { body } = await sentBody(session({ planned_tss: 40 }));
-    expect(body.planned_tss).toBe(40);
+    expect(body).toMatchObject({ modality: "rodillo", planned_tss: 60, max_minutes: 60, ftp_watts: 208, preview: true });
     expect(body.duration_minutes).toBeUndefined();
+    expect(result.basis).toEqual({ ftp_watts: 208, ftp_source: "provisional", hr_discount_pct: 0 });
   });
 
-  it("recorta también la duración fija de la reaclimatación, y respeta un tope propio", async () => {
-    const { body } = await sentBody(session({ planned_tss: null, notes: { duration_minutes: 60 } }), 45);
-    expect(body.duration_minutes).toBe(45);
+  it("la duración fija de la reaclimatación va sin recortar, con el tope propio de Ajustes", async () => {
+    const { body } = await sentBody(session({ planned_tss: null, notes: { duration_minutes: 75 } }), "rodillo", 45);
+    expect(body.duration_minutes).toBe(75);
+    expect(body.max_minutes).toBe(45);
   });
 
-  it("la calidad no se toca", async () => {
-    const { body } = await sentBody(session({ session_type: "quality", planned_tss: 80 }));
-    expect(body.planned_tss).toBe(80);
+  it("el descuento por pulso baja el FTP de la Z2", async () => {
+    process.env.GARMIN_SEND_SERVICE_URL = "http://garmin.test";
+    process.env.GARMIN_SEND_SECRET = "x";
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, preview: { steps: [] } }) });
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await previewPlannedSessionForGarmin(session({}), { ...ftp, hrDiscountPct: 20 }, "calle");
+    vi.unstubAllGlobals();
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).ftp_watts).toBeLessThan(208);
+    expect(result.basis?.hr_discount_pct).toBe(20);
+  });
+
+  it("el gimnasio no necesita FTP ni lo envía", async () => {
+    const noFtp = { measured: null, provisional: null, garmin: null, hrDiscountPct: 0 };
+    process.env.GARMIN_SEND_SERVICE_URL = "http://garmin.test";
+    process.env.GARMIN_SEND_SECRET = "x";
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, preview: { steps: [] } }) });
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await previewPlannedSessionForGarmin(session({}), noFtp, "gimnasio");
+    vi.unstubAllGlobals();
+    expect(result.ok).toBe(true);
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.modality).toBe("gimnasio");
+    expect(body.ftp_watts).toBeUndefined();
+  });
+
+  it("sin FTP, rodillo y calle fallan con un mensaje claro", async () => {
+    const noFtp = { measured: null, provisional: null, garmin: null, hrDiscountPct: 0 };
+    const result = await previewPlannedSessionForGarmin(session({}), noFtp, "calle");
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("FTP");
+  });
+
+  it("una modalidad inválida no llega al servicio", async () => {
+    const { body, result } = await sentBody(session({}), "cinta" as GarminModality);
+    expect(result.ok).toBe(false);
+    expect(body).toBeNull();
   });
 });
 
 describe("test de rampa", () => {
-  it("una calidad sin TSS marcada como ramp_test se envía con ramp_test y sin planned_tss", async () => {
-    const { body, result } = await sentBody(
-      session({ session_type: "quality", planned_tss: null, notes: { kind: "ramp_test" } })
-    );
+  it("en rodillo se envía con ramp_test y sin planned_tss", async () => {
+    const { body, result } = await sentBody(session({ session_type: "quality", planned_tss: null, notes: { kind: "ramp_test" } }));
     expect(result.ok).toBe(true);
     expect(body.ramp_test).toBe(true);
     expect(body.planned_tss).toBeUndefined();
     expect(body.duration_minutes).toBeUndefined();
   });
 
+  it("en gimnasio o calle se rechaza sin llamar al servicio", async () => {
+    for (const modality of ["gimnasio", "calle"] as const) {
+      const { body, result } = await sentBody(session({ session_type: "quality", planned_tss: null, notes: { kind: "ramp_test" } }), modality);
+      expect(result.ok).toBe(false);
+      expect(result.error).toContain("rodillo");
+      expect(body).toBeNull();
+    }
+  });
+
   it("una calidad normal sin TSS sigue fallando", async () => {
-    const result = await previewPlannedSessionForGarmin(session({ session_type: "quality", planned_tss: null }), ftp);
+    const result = await previewPlannedSessionForGarmin(session({ session_type: "quality", planned_tss: null }), ftp, "rodillo");
     expect(result.ok).toBe(false);
   });
 });

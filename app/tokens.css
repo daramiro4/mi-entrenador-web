@@ -24,6 +24,10 @@
   --surface-solid: #ffffff;
   /* Relleno gris al 8 % (no 12 %): con 12 %, el acento y el texto secundario sobre él no llegan a 4,5:1. */
   --surface-2: rgba(120, 120, 128, 0.08);
+  /* Hojas (p. ej. «Enviar a Garmin»): fondo y filas agrupadas, como en iOS. */
+  --sheet: #f2f2f7;
+  --sheet-row: #ffffff;
+  --tint: rgba(0, 112, 187, 0.09);
   --label: #1d1d1f;
   --label-2: #6e6e73;
   --separator: rgba(60, 60, 67, 0.14);
@@ -76,6 +80,9 @@
   --surface-blur: none;
   --surface-solid: #1c1c1e;
   --surface-2: #2c2c2e;
+  --sheet: #1c1c1e;
+  --sheet-row: #2c2c2e;
+  --tint: rgba(10, 132, 255, 0.16);
   --label: #f5f5f7;
   --label-2: #a1a1a6;
   --separator: rgba(84, 84, 88, 0.55);
@@ -109,6 +116,9 @@
     --surface-blur: none;
     --surface-solid: #1c1c1e;
     --surface-2: #2c2c2e;
+    --sheet: #1c1c1e;
+    --sheet-row: #2c2c2e;
+    --tint: rgba(10, 132, 255, 0.16);
     --label: #f5f5f7;
     --label-2: #a1a1a6;
     --separator: rgba(84, 84, 88, 0.55);

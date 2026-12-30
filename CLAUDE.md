@@ -140,12 +140,11 @@ Pedido por el usuario: spinning en el gimnasio con el Forerunner (sin potencióm
 
 Flujo: `components/dashboard/ExtraSessionButton.tsx` → `app/dashboard/extra-session-actions.ts` → `lib/extra-session.ts: suggestExtraSession` (pura, con test) elige la variante con la `fatigue_index` más reciente (no la de hoy exacto: es una sugerencia voluntaria, y el cron escribe la de ayer; más de 2 días de antigüedad = sin datos): descanso → ninguna; precaución → `hr_recovery` (20' Z1); mañana `quality` → `hr_z2`; ACWR < 0,8 o semana por detrás (<80% del TSS planificado hasta ayer) → `hr_intervals`; resto → `hr_z2` (30' Z2). Vista previa y confirmación igual que la decisión 10; la variante confirmada es la que se envía. En `mi-entrenador-garmin`: `send_workout.py` acepta `session_type: "extra_hr"` + `variant` (sin FTP ni TSS) y `workout_builder.py: build_hr_workout` construye el workout (objetivo `heart.rate.zone`, id 4, con `zoneNumber`); todas las zonas/duraciones son constantes ajustables.
 
-### Post-Fase-D: sesión del plan en spinning, por pulso (2026-12-04)
-Pedido por el usuario: los días de bici, poder hacer la sesión del plan en una bici de **spinning** del gimnasio (sin potenciómetro) para no perderla. Opción «Hacerla en spinning (por pulso)» en el «Más» de la sesión de hoy (`components/dashboard/SpinningButton.tsx`), solo para Z2 y calidad sin resolver y **nunca el test de rampa** (sin potencia no mide nada) — `lib/spinning.ts: canDoOnSpinning/buildSpinningPayload` (pura, con test). Vista previa con zonas de pulso y confirmación → `app/dashboard/garmin-actions.ts: previewSpinningAction/sendSpinningAction` → `send_workout.py` con `session_type: "spinning_hr"` + `kind` (+ `duration_minutes` en Z2, `spice`) → `mi-entrenador-garmin/api/workout_builder.py: build_spinning_workout`.
-- **Z2**: la misma duración que en el rodillo (`notes.duration_minutes` o la que sale del TSS, con el mismo tope de `max_ride_minutes`) en Z2 de pulso, con el picante en versión de pulso (3×2' en Z4 con 3' en Z2, centrado) si cabe.
-- **Calidad**: 10' en Z2 + **4×4' en Z4** con 3' en Z2 + 5' en Z1 (~43 min). Elegido por el usuario frente a 3×6' en Z3 alta: el pulso tarda 60-90 s en subir y con intervalos de 2' no llegaría a Z4.
-- **No escribe nada en la sesión**: se envía otro entreno al reloj ese día. La actividad de spinning es ciclismo, así que el emparejamiento normal la marca hecha; su TSS sale de las zonas de pulso (`estimateHrTss`, como la bici extra); el ajuste de vatios por pulso la ignora (`assessZ2` → `skipped` sin potencia, con test), así que no toca `hr_discount_pct`.
-- Vista previa en `/ui/preview/spinning`. Constantes `SPIN_*` ajustables en el bot.
+### Post-Fase-D: sesión del plan en spinning, por pulso (2026-12-04) — sustituida
+La opción «Hacerla en spinning (por pulso)» del «Más» (`SpinningButton`, `lib/spinning.ts`, `session_type: "spinning_hr"`)
+**se quitó el 2026-12-30**: es la modalidad **gimnasio** del envío a Garmin (sección siguiente). Lo que sigue valiendo:
+la actividad de spinning es ciclismo, el emparejamiento normal la marca hecha, su TSS sale de las zonas de pulso
+(`estimateHrTss`) y el ajuste de vatios por pulso la ignora (`assessZ2` → `skipped` sin potencia).
 
 ### Post-Fase-D: FTP provisional y ventana de reaclimatación corregida (2026-11-12)
 Tras analizar las dos primeras salidas de vuelta se corrigieron tres cosas:
@@ -189,16 +188,32 @@ Pedido por el usuario:
 - **Mover una sesión (antes «Posponer»)** a hoy u otro día, también si es de un día pasado que no se hizo. `lib/postpone.ts: getValidMoveTargets` (pura, con test) ofrece de hoy al domingo de la semana: días libres/de descanso, y **días con otra sesión sin hacer, que se INTERCAMBIAN** (decisión del usuario; nunca días con sesión hecha/saltada). Si el día de origen ya pasó, la sesión desplazada queda ahí «sin hacer» y se puede volver a mover. `lib/planned-sessions.ts: movePlannedSession` guarda `notes.moved_from` en ambas («Movida desde Mié 18» en el panel). La acción `postponePlannedSessionAction` revalida los destinos en el servidor. **`getValidPostponeDates` NO cambia** y es lo que usa la capa adaptativa (decisión 4): ella solo mueve a huecos libres, nunca intercambia. Los días pasados sin resolver se rotulan «Sin hacer» en `WeeklyStrip`. Solo dentro de la misma semana.
 - **Vista previa de «Enviar a Garmin»** (`SendToGarminButton.tsx: PreviewBody`): fecha y tipo, duración, potencia media, IF y TSS aproximados (`lib/garmin-preview-detail.ts`, calculados en la web desde los pasos que ya devuelve el bot: potencia media = punto medio de cada rango ponderado por tiempo, TSS = horas·IF²·100, **sin potencia normalizada**, por eso van con «≈»), barra de tiempos, pasos con vatios y %FTP, y de dónde sale el FTP (medido/provisional/Garmin/objetivo antiguo) con sus descuentos (reaclimatación, pulso). El servidor devuelve ese contexto en `PreviewGarminResult.context` (`GarminPreviewContext`). **No se tocó el bot.** Ejemplo en `/ui/preview/envio-garmin`. La sesión extra por pulso (`ExtraSessionButton`) tiene su propia tarjeta y no cambió.
 
-### Post-Fase-D: calidad en carretera, series al pulsar Lap (2026-12-10)
-Pedido por el usuario (calidad en la calle con el Edge 1040 y pedales con potenciómetro): una serie no puede empezar a
-mitad de una bajada. Casilla «En carretera: cada serie empieza al pulsar Lap» en la vista previa de «Enviar a Garmin»
-(`SendToGarminButton`), solo en calidad que no es el test de rampa (`GarminPreviewContext.lap_start_available`); al
-marcarla se pide otra vista previa con `lapStart` y lo confirmado es lo que se envía (`GarminSendOptions` →
-`lap_start: true` en el body). En el bot (`_build_quality_workout(lap_start=True)`): dentro del grupo de repeticiones,
-antes de cada serie, un paso de recuperación en Z1-Z2 que termina con `lap.button` (`ConditionType.LAP_BUTTON = 1` en
-garminconnect 0.3.16), con una nota para el Edge; la recuperación de 3' sigue fija y la espera se suma. Nombre «Calidad
-carretera …». La vista previa muestra ese paso como «Hasta pulsar Lap» (`until_lap`, 0 min, no suma tiempo ni TSS).
-**No verificado en un Edge real** el comportamiento del paso por Lap. Ejemplo en `/ui/preview/envio-garmin`.
+### Post-Fase-D: modalidad del envío a Garmin — rodillo, gimnasio o calle (2026-12-30)
+Pedido por el usuario (maqueta en su lienzo de diseño): antes de enviar **cualquier** sesión de bici del plan (Hoy y el
+panel de cada día), se elige cada vez dónde se va a hacer. No se guarda y no hay valor por defecto.
+- **Web**: «Enviar a Garmin» abre una hoja (`components/dashboard/SendToGarminButton.tsx: GarminModalitySheet`):
+  «¿Cómo vas a entrenar?» con 3 opciones sin selección inicial, pasos de la vista previa de esa modalidad, chips,
+  nota (el aviso del servicio, p. ej. el recorte, o la regla, más «Zonas sobre N W»), y un único primario desactivado
+  («Elige una modalidad») hasta elegir. Cambiar de modalidad pide otra vista previa (solo cuenta la última); enviar
+  pasa `modality`. Lógica pura en `lib/garmin-modality.ts` (con test). El test de rampa solo se puede elegir en rodillo.
+  `GARMIN_SEND_SECRET` sigue solo en el servidor (`lib/garmin.ts: postToGarminService`). Vista previa en
+  `/ui/preview/envio-garmin` (`?modalidad=rodillo|gimnasio|calle`, `?rampa=1`).
+- **Cuerpo** (`lib/garmin.ts: buildGarminPayload`): `modality`, `max_minutes` (el tope del rodillo de Ajustes) y la
+  duración **entera** (`planned_tss` o `notes.duration_minutes`): el recorte lo hace el bot y avisa. Gimnasio no
+  necesita ni envía FTP.
+- **Bot** (`mi-entrenador-garmin/api/workout_builder.py: build_plan_workout`, `send_workout.py`): `modality` obligatoria
+  en z2/calidad (400 si falta o no vale; la bici extra `extra_hr` no la pide). **Rodillo**: potencia, todo por tiempo,
+  tope `max_minutes` (recorta la Z2 continua, el picante 4×30″ se queda; la calidad quita series hasta 3), con
+  `warnings`. **Gimnasio**: pulso por zonas de Garmin, sin potencia; Z2 = 10′ Z1 + N×(8′ Z2 + 2′ Z1) + enfriamiento
+  Z1; calidad = 10′ Z2 + 4×(4′ Z4 + 2′ Z1) + 5′ Z1. `MAX_SERIE_GIMNASIO_MIN = 8` es la única constante del límite.
+  **Calle**: potencia; los descansos (antes de cada serie o arranque) terminan al pulsar LAP, con una nota para el
+  Edge; series y el resto por tiempo; sin tope; la duración es aproximada. Test de rampa fuera del rodillo → 400 claro.
+  La vista previa (`summarize_plan_workout`) da por fila nombre, detalle, zona 1-6, fin (`time`/`lap`) y minutos,
+  más `chips`, `warnings` y `note`; los nombres salen de una clave privada `_preview` de cada paso, que
+  `strip_private` quita antes de subir el workout.
+- **Sustituye** a la casilla «En carretera: cada serie empieza al pulsar Lap» (`lap_start`, 2026-12-10) y a «Hacerla en
+  spinning» (`spinning_hr`). **Sin verificar en un Edge real** el paso por LAP; pendiente de pantalla en
+  `claude/pendientes-code-edge-1040.md`.
 
 ### Post-Fase-D: entreno hecho otro día y reseña de IA por entreno (2026-11-20)
 Caso real: la calidad del miércoles se hizo el jueves, pero el emparejamiento solo miraba el mismo día, así que la actividad quedaba huérfana y el calendario no mostraba nada ese jueves.
@@ -207,7 +222,7 @@ Caso real: la calidad del miércoles se hizo el jueves, pero el emparejamiento s
 
 ### Post-Fase-D: rodillo más suave, picante en Z2 y objetivos (2026-12-01)
 Feedback del usuario tras unas semanas de uso: las salidas de rodillo se hacían largas, los intervalos de calidad eran demasiado largos/numerosos (8×3'), quería algo de activación en las Z2, y poder fijar objetivos.
-- **Duración máxima del rodillo** (`lib/ride-limits.ts`, `seasons.notes.max_ride_minutes`, por defecto 60, rango 30-120, editable en `/ajustes`): el generador recorta el TSS de las Z2 (`capZ2Tss`; el TSS que sobra NO se reparte, así que el objetivo semanal efectivo baja) y la duración fija de la reaclimatación; `lib/garmin.ts` lo vuelve a aplicar al enviar (una Z2 con TSS ya generado de ~73 min se envía como 60 min fijos), así que también recorta sesiones ya existentes. La calidad no se toca.
+- **Duración máxima del rodillo** (`lib/ride-limits.ts`, `seasons.notes.max_ride_minutes`, por defecto 60, rango 30-120, editable en `/ajustes`): el generador recorta el TSS de las Z2 (`capZ2Tss`; el TSS que sobra NO se reparte, así que el objetivo semanal efectivo baja) y la duración fija de la reaclimatación; al enviar en modalidad rodillo lo vuelve a aplicar el bot (`max_minutes`, con aviso; desde 2026-12-30, antes `lib/garmin.ts`), así que también recorta sesiones ya existentes. Gimnasio y calle no tienen tope.
 - **Calidad** (`mi-entrenador-garmin/api/workout_builder.py`): intervalos de 2' (antes 3') y máximo 5 repeticiones (antes 8); recuperación de 3' igual. Una sesión típica queda en unos 45 min.
 - **Picante en Z2**: *obligatorio* en las Z2 del plan (rodillo): 4 arranques de 30" al 120-130 % del FTP **con el que ya se calculan las zonas** (con sus descuentos de pulso/reaclimatación, así nunca es un esfuerzo máximo) con 3'30" de Z2 entre medias, en mitad de la sesión; la duración total no cambia. Si la sesión es demasiado corta (<26 min) va plana. Se aplica también a las Z2 de la ventana de reaclimatación (el usuario lo pidió para "las Z2 del plan"; la decisión 5 decía solo Z1-Z2 — si molesta ahí, `spice=False` para ese caso). *Opcional* en la bici extra del gimnasio: casilla "Añadir picante" en `ExtraSessionButton`, **marcada por defecto** desde 2026-12-04 (`lib/extra-session.ts: defaultSpice`; desmarcada llegaba la Z2 plana sin que se notara) (solo variante `hr_z2`; 3×2' en Z4 dentro de los 30' de Z2) → `previewExtraSessionAction`/`sendExtraSessionAction(variant, spice)` → `spice` en el body de `send_workout.py`. La vista previa muestra los pasos cortos en segundos (`formatStepMinutes`).
 - **Objetivos en `/ajustes`** (`lib/goals.ts: buildGoalsUpdate`, sin cambio de esquema): FTP y VO2max no son excluyentes; fecha de carrera/evento opcional (`target_date`, nombre en `notes.event_type`). FTP → `target_ftp`; VO2max → foco `vo2max` en `focus_areas` (que ya sube a 2 días de calidad) + `notes.target_vo2max`; `goal_type` se deriva (FTP o VO2max → `ftp_improvement`, solo fecha → `event_prep`, nada → `maintenance`) para no tocar el CHECK de la base. La etiqueta ("Mejora de FTP y VO2max") la da `describeSeasonGoal`. **La fecha todavía no cambia el plan** (no hay periodización hacia un evento: es la progresión de bloque sin definir).

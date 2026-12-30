@@ -295,7 +295,7 @@ export function PlannedSessionActions({
       {mode === "idle" && (
         <div className="flex flex-wrap items-center gap-2">
           {showSend && GARMIN_SEND_TYPES.has(session.session_type) && (
-            <SendToGarminButton plannedSessionId={session.id} variant="secondary" />
+            <SendToGarminButton session={session} today={today} maxRideMinutes={z2Ctx?.maxRideMinutes} variant="secondary" />
           )}
           <button
             type="button"

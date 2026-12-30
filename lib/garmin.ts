@@ -1,10 +1,10 @@
 import type { ExtraSessionVariant } from "./extra-session";
 import type { PlannedSession } from "./types";
 import { hrAdjustedFtp } from "./hr-adjustment";
-import { resolveBaseFtp, type FtpSource } from "./ftp-base";
-import { RIDE_LIMITS, z2MinutesForTss } from "./ride-limits";
-import { buildSpinningPayload } from "./spinning";
+import { resolveBaseFtp } from "./ftp-base";
+import { RIDE_LIMITS } from "./ride-limits";
 import { isRampTest } from "./labels";
+import { isGarminModality, type FtpBasis, type GarminModality, type GarminPlanPreview } from "./garmin-modality";
 
 export interface SendToGarminResult {
   ok: boolean;
@@ -16,56 +16,36 @@ export interface GarminWorkoutStepPreview {
   duration_minutes: number;
   target_low_watts?: number;
   target_high_watts?: number;
-  /** Solo en los entrenos por pulso (bici extra, spinning): número de zona de pulso de Garmin (1-5). */
+  /** Solo en los entrenos por pulso (bici extra): número de zona de pulso de Garmin (1-5). */
   target_hr_zone?: number;
-  /** Paso sin duración que termina al pulsar Lap (calidad en carretera, `lap_start`). `duration_minutes` es 0. */
-  until_lap?: boolean;
 }
 
+/** Vista previa de la sesión extra por pulso (summarize_workout del servicio). */
 export interface GarminWorkoutPreview {
   workout_name: string;
   estimated_duration_minutes: number;
   steps: GarminWorkoutStepPreview[];
 }
 
-/** De dónde salen las zonas de una sesión: lo que la vista previa usa para explicarse (solo sesiones del plan, no la extra por pulso). */
-export interface GarminPreviewContext {
-  date: string;
-  session_type: "quality" | "z2";
-  planned_tss: number | null;
-  /** Duración fija de las Z2 de reaclimatación (sin TSS planificado). */
-  duration_minutes: number | null;
-  /** FTP con el que el servicio calcula los vatios (ya con los descuentos). */
-  ftp_watts: number | null;
-  ftp_source: FtpSource | null;
-  /** Descuento de reaclimatación aplicado, en fracción negativa (-0.15 = -15 %); 0 si no se aplicó. */
-  reacclimatization_discount_pct: number;
-  /** Descuento por pulso aplicado, en % (8 = -8 %); 0 si no se aplicó. */
-  hr_discount_pct: number;
-  /** Se puede enviar en versión carretera (cada serie empieza al pulsar Lap): calidad que no es el test de rampa. */
-  lap_start_available: boolean;
-  /** Esta vista previa es la versión carretera. */
-  lap_start: boolean;
-}
-
-/** Opciones de envío elegidas en la vista previa. */
-export interface GarminSendOptions {
-  /** Calidad en carretera: cada serie empieza al pulsar Lap (se ignora fuera de la calidad o en el test de rampa). */
-  lapStart?: boolean;
-}
-
 export interface PreviewGarminResult {
   ok: boolean;
   error: string | null;
   preview: GarminWorkoutPreview | null;
-  context?: GarminPreviewContext | null;
 }
 
-/** session_type que sí tienen contenido de potencia traducible a un workout de Garmin. */
+/** Vista previa de una sesión del plan en una modalidad, más el FTP con el que se calculan los vatios. */
+export interface PreviewPlanResult {
+  ok: boolean;
+  error: string | null;
+  preview: GarminPlanPreview | null;
+  basis: FtpBasis | null;
+}
+
+/** session_type que sí tienen contenido traducible a un workout de Garmin. */
 const GARMIN_SUPPORTED_SESSION_TYPES = new Set(["quality", "z2"]);
 
 type GarminPayloadResult =
-  | { ok: true; payload: Record<string, unknown>; context: GarminPreviewContext }
+  | { ok: true; payload: Record<string, unknown>; basis: FtpBasis }
   | { ok: false; error: string };
 
 /** Contexto de FTP de la cuenta para calcular zonas: medido, provisional y descuento por pulso vigente. */
@@ -78,34 +58,47 @@ export interface FtpContext {
   maxRideMinutes?: number;
 }
 
-function buildGarminPayload(session: PlannedSession, ftp: FtpContext, options: GarminSendOptions = {}): GarminPayloadResult {
+/**
+ * Cuerpo para el servicio de envío (api/send_workout.py) de una sesión del plan en la modalidad elegida. La
+ * duración va entera: el tope del rodillo lo aplica el servicio (`max_minutes`) y avisa del recorte.
+ */
+export function buildGarminPayload(session: PlannedSession, ftp: FtpContext, modality: GarminModality): GarminPayloadResult {
+  if (!isGarminModality(modality)) {
+    return { ok: false, error: "Elige una modalidad: rodillo, gimnasio o calle." };
+  }
   if (!GARMIN_SUPPORTED_SESSION_TYPES.has(session.session_type)) {
     return { ok: false, error: "Este tipo de sesión no se puede enviar a Garmin." };
   }
 
-  // Las z2 de la ventana de reaclimatación (decisión 5) no llevan planned_tss
-  // a propósito -- llevan una duración fija en su lugar (lib/plan-generator.ts).
-  let durationMinutes =
-    session.session_type === "z2" ? session.notes?.duration_minutes ?? null : null;
-
-  // Tope de duración de las Z2 (rodillo): se aplica al enviar, así también recorta sesiones ya generadas.
-  const maxRideMinutes = ftp.maxRideMinutes ?? RIDE_LIMITS.default;
-  let cappedPlannedTss = session.planned_tss;
-  if (session.session_type === "z2") {
-    const naturalMinutes = durationMinutes ?? (session.planned_tss != null ? z2MinutesForTss(session.planned_tss) : null);
-    if (naturalMinutes != null && naturalMinutes > maxRideMinutes) {
-      durationMinutes = maxRideMinutes;
-      cappedPlannedTss = null;
-    }
-  }
-
   // El test de rampa es calidad sin TSS a propósito: el servicio construye la rampa a partir del FTP.
   const rampTest = isRampTest(session);
-  const lapStartAvailable = session.session_type === "quality" && !rampTest;
-  const lapStart = lapStartAvailable && options.lapStart === true;
+  if (rampTest && modality !== "rodillo") {
+    return { ok: false, error: "El test de rampa solo se puede hacer en rodillo (modo ERG)." };
+  }
 
+  // Las z2 de la ventana de reaclimatación (decisión 5) no llevan planned_tss
+  // a propósito -- llevan una duración fija en su lugar (lib/plan-generator.ts).
+  const durationMinutes = session.session_type === "z2" ? session.notes?.duration_minutes ?? null : null;
   if (!rampTest && session.planned_tss == null && durationMinutes == null) {
     return { ok: false, error: "La sesión no tiene un TSS planificado." };
+  }
+
+  const sessionPart = rampTest
+    ? { ramp_test: true }
+    : durationMinutes != null
+      ? { duration_minutes: durationMinutes }
+      : { planned_tss: session.planned_tss };
+  const common = {
+    date: session.date,
+    session_type: session.session_type,
+    modality,
+    max_minutes: ftp.maxRideMinutes ?? RIDE_LIMITS.default,
+    ...sessionPart,
+  };
+
+  // En el gimnasio todo va por pulso: no hace falta FTP.
+  if (modality === "gimnasio") {
+    return { ok: true, payload: common, basis: { ftp_watts: null, ftp_source: null, hr_discount_pct: 0 } };
   }
 
   // FTP base por fiabilidad (lib/ftp-base.ts): medido > provisional del usuario > legado del objetivo.
@@ -116,52 +109,21 @@ function buildGarminPayload(session: PlannedSession, ftp: FtpContext, options: G
     sessionType: session.session_type,
     notes: session.notes,
   });
-
   if (base == null) {
     return {
       ok: false,
       error: "No hay un FTP para calcular las zonas. Indica tu FTP provisional en Ajustes (sirve el que estima Garmin Connect).",
     };
   }
-  const effectiveFtpWatts = base.watts;
 
   // Ajuste por pulso (lib/hr-adjustment.ts): solo Z2, encima del FTP efectivo (que ya trae la reaclimatación).
-  const ftpForZones =
-    session.session_type === "z2" && ftp.hrDiscountPct > 0
-      ? hrAdjustedFtp(effectiveFtpWatts, ftp.hrDiscountPct)
-      : effectiveFtpWatts;
-
   const hrApplied = session.session_type === "z2" && ftp.hrDiscountPct > 0;
-  const reaclimatization =
-    session.session_type === "z2" && base.source === "measured"
-      ? Math.min(0, session.notes?.reacclimatization_discount_pct ?? 0)
-      : 0;
+  const ftpForZones = hrApplied ? hrAdjustedFtp(base.watts, ftp.hrDiscountPct) : base.watts;
 
   return {
     ok: true,
-    context: {
-      date: session.date,
-      session_type: session.session_type as "quality" | "z2",
-      planned_tss: cappedPlannedTss,
-      duration_minutes: durationMinutes,
-      ftp_watts: ftpForZones,
-      ftp_source: base.source,
-      reacclimatization_discount_pct: reaclimatization,
-      hr_discount_pct: hrApplied ? ftp.hrDiscountPct : 0,
-      lap_start_available: lapStartAvailable,
-      lap_start: lapStart,
-    },
-    payload: {
-      date: session.date,
-      session_type: session.session_type,
-      ftp_watts: ftpForZones,
-      ...(rampTest
-        ? { ramp_test: true }
-        : cappedPlannedTss != null
-          ? { planned_tss: cappedPlannedTss }
-          : { duration_minutes: durationMinutes }),
-      ...(lapStart ? { lap_start: true } : {}),
-    },
+    payload: { ...common, ftp_watts: ftpForZones },
+    basis: { ftp_watts: ftpForZones, ftp_source: base.source, hr_discount_pct: hrApplied ? ftp.hrDiscountPct : 0 },
   };
 }
 
@@ -176,7 +138,7 @@ function getGarminServiceConfig(): { serviceUrl: string; secret: string } | null
 async function postToGarminService(
   body: Record<string, unknown>
 ): Promise<
-  | { ok: true; preview: GarminWorkoutPreview | null }
+  | { ok: true; preview: unknown }
   | { ok: false; error: string }
 > {
   const config = getGarminServiceConfig();
@@ -197,7 +159,7 @@ async function postToGarminService(
     const payload = (await response.json()) as {
       ok?: boolean;
       error?: string;
-      preview?: GarminWorkoutPreview;
+      preview?: unknown;
     };
 
     if (!response.ok || !payload.ok) {
@@ -218,7 +180,7 @@ async function previewGarminPayload(payload: Record<string, unknown>): Promise<P
   if (!result.preview) {
     return { ok: false, error: "El servicio de Garmin no devolvió la vista previa.", preview: null };
   }
-  return { ok: true, error: null, preview: result.preview };
+  return { ok: true, error: null, preview: result.preview as GarminWorkoutPreview };
 }
 
 async function sendGarminPayload(payload: Record<string, unknown>): Promise<SendToGarminResult> {
@@ -229,20 +191,25 @@ async function sendGarminPayload(payload: Record<string, unknown>): Promise<Send
 export async function previewPlannedSessionForGarmin(
   session: PlannedSession,
   ftp: FtpContext,
-  options: GarminSendOptions = {}
-): Promise<PreviewGarminResult> {
-  const built = buildGarminPayload(session, ftp, options);
-  if (!built.ok) return { ok: false, error: built.error, preview: null };
-  const result = await previewGarminPayload(built.payload);
-  return { ...result, context: built.context };
+  modality: GarminModality
+): Promise<PreviewPlanResult> {
+  const built = buildGarminPayload(session, ftp, modality);
+  if (!built.ok) return { ok: false, error: built.error, preview: null, basis: null };
+  const result = await postToGarminService({ ...built.payload, preview: true });
+  if (!result.ok) return { ok: false, error: result.error, preview: null, basis: null };
+  const preview = result.preview as GarminPlanPreview | null;
+  if (!preview || !Array.isArray(preview.steps)) {
+    return { ok: false, error: "El servicio de Garmin no devolvió la vista previa.", preview: null, basis: null };
+  }
+  return { ok: true, error: null, preview, basis: built.basis };
 }
 
 export async function sendPlannedSessionToGarmin(
   session: PlannedSession,
   ftp: FtpContext,
-  options: GarminSendOptions = {}
+  modality: GarminModality
 ): Promise<SendToGarminResult> {
-  const built = buildGarminPayload(session, ftp, options);
+  const built = buildGarminPayload(session, ftp, modality);
   if (!built.ok) return { ok: false, error: built.error };
   return sendGarminPayload(built.payload);
 }
@@ -269,20 +236,4 @@ export async function sendExtraSessionToGarmin(
   spice = false
 ): Promise<SendToGarminResult> {
   return sendGarminPayload(buildExtraSessionPayload(variant, date, spice));
-}
-
-/**
- * Sesión del plan hecha en spinning por pulso (lib/spinning.ts): el servicio construye el entreno por zonas
- * de pulso, sin FTP. La duración de la Z2 respeta el mismo tope que el rodillo.
- */
-export async function previewPlannedSessionAsSpinning(session: PlannedSession, maxRideMinutes: number): Promise<PreviewGarminResult> {
-  const built = buildSpinningPayload(session, maxRideMinutes);
-  if (!built.ok) return { ok: false, error: built.error, preview: null };
-  return previewGarminPayload(built.payload);
-}
-
-export async function sendPlannedSessionAsSpinning(session: PlannedSession, maxRideMinutes: number): Promise<SendToGarminResult> {
-  const built = buildSpinningPayload(session, maxRideMinutes);
-  if (!built.ok) return { ok: false, error: built.error };
-  return sendGarminPayload(built.payload);
 }
